@@ -7,6 +7,7 @@ from pymongo.errors import BulkWriteError
 import pandas as pd
 
 from connectors.base import BaseConnector
+from connectors.commonn.config import require_env
 
 class MongoConnector(BaseConnector):
     def __init__(self, logger):
@@ -26,7 +27,7 @@ class MongoConnector(BaseConnector):
 
     def connect(self, config: Dict[str, Any]) -> None:
         connection = config.get("connection", "")
-        self.server_url = self.require_env(connection)
+        self.server_url = require_env(connection)
         if not self.server_url:
             self.logger.error(f"Connection {connection} not found in environment variables, check .env file and config.")
             raise Exception("MongoDB connection url not found.")
@@ -59,7 +60,7 @@ class MongoConnector(BaseConnector):
 
         return recordCount
 
-    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame):
+    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
 
         self.connect(config=config)
 
@@ -67,7 +68,10 @@ class MongoConnector(BaseConnector):
             match config.get('execution_type'):
                 case "write":
                     record_count = self.write(dataframe=dataframe)
+                    self.logger.info(f"Records insterted to Mongo: {record_count}")
         finally:
             self.disconnect()
+
+        return dataframe
             
         

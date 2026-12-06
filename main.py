@@ -14,6 +14,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from connectors.common import Common
+from connectors.commonn.mapping import load_mapper, map_data
 from connectors import get_connector
 from utils.job_config import ConfigError, load_pipeline_config
 
@@ -71,9 +72,9 @@ class Run(Common):
                         self.dataframe = connector.run(config=stage, dataframe=self.dataframe)
                     case "transform":
                         mapper = stage.get("mapper")
-                        mapper = self.get_mapper(mapper, self.logger) if mapper else None
+                        mapper = load_mapper(mapper, self.logger) if mapper else None
 
-                        self.dataframe = self.map_data(logger=self.logger, records=self.dataframe)
+                        self.dataframe = map_data(mapper=mapper, logger=self.logger, records=self.dataframe)
 
                     case _:
                         self.logger.error(f"Invalid stage_type in stage: {stage_name}")

@@ -25,7 +25,8 @@ stages:
     database: "datawarehouse-dev"
     collection_name: "iss_now_raw_data"
 
-  - stage_type: "connector"
+  - stage_name: "load_insights_store"
+    stage_type: "connector"
     connector_type: "postgres"
     operation_type: "write"
     is_active: false

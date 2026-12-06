@@ -7,6 +7,8 @@ from requests.exceptions import HTTPError, RequestException
 from urllib3.util.retry import Retry
 
 from connectors.base import BaseConnector
+from connectors.commonn.config import require_env
+from connectors.commonn.shaping import to_dataframe
 
 SECRET_SENTINEL = "ENVsecret"
 SUPPORTED_METHODS = ("GET",)  # extend deliberately, retries below are GET-only
@@ -58,7 +60,7 @@ class HttpConnector(BaseConnector):
                     f"Param '{key}' is marked {SECRET_SENTINEL} but has no entry "
                     f"under config['secrets']."
                 )
-            resolved[key] = self.require_env(env_name)
+            resolved[key] = require_env(env_name)
 
         # TODO: same treatment for headers when an endpoint needs it.
         return resolved
@@ -153,6 +155,6 @@ class HttpConnector(BaseConnector):
                 self._session.close()
                 self._session = None
 
-        return self.to_dataframe(
+        return to_dataframe(
             records=data, shape_config=config.get("source_shape")
         )

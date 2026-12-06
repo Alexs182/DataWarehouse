@@ -1,5 +1,3 @@
-import sys
-sys.path.insert(0, '..')
 
 import os
 import yaml
@@ -10,7 +8,7 @@ from pathlib import Path
 import pandas as pd 
 from jinja2 import Environment, FileSystemLoader
 
-from connectors.postgres_connector import Connector 
+from connectors.postgres_connector import PostgresConnector 
 
 class TemplateWriter:
     def __init__(self, template_root):
@@ -87,14 +85,11 @@ class Schema:
             "sql": self.sql
         }
 
-        dataframe, _ = Connector(
-            connection="data_warehouse",
-            logger=None,
-            mapper=None 
+        dataframe, _ = PostgresConnector(
+            logger=None
         ).run(
-            pipeline_config=[],
-            stage_config=stage_config,
-            dataframe=pd.DataFrame 
+            config=stage_config,
+            dataframe=pd.DataFrame()
         )
 
         return dataframe

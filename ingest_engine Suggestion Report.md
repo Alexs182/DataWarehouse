@@ -45,10 +45,7 @@ schema\_transform.\_insert\_schema and dbt\_generator both call Connector.run(pi
 
 ### 4.1 A real mapper contract (DONE)
 ### 4.2 One place for mapping and metadata (DONE)
-### 4.3 Connector base class and a registry
-
-- Run currently inherits Common but never calls Common.**init**; prefer composition over inheriting a grab-bag of helpers.
-
+### 4.3 Connector base class and a registry (DONE)
 ### 4.4 Remove dead code from the old design (DONE)
 ### 4.5 Config improvements
 
@@ -90,9 +87,6 @@ The circular-import workaround (importing the Postgres connector inside a method
 - Tag images with the git SHA rather than only 0.1.0, and push to a registry (a local one on k3s works well) instead of docker save to a tarball.
 
 ### 7.3 Repository
-
-The archive contains **pycache** folders, the 570 MB tar, a 38 KB log file, and no .gitignore, .env.example or pyproject.toml.
-
 - Make it a proper package with **init**.py files and a pyproject.toml, run as python -m ingest\_engine. That removes the sys.path.insert(0, '..') hacks in utils/.
 - Update the README: the examples omit the required -s flag, the config format is out of date, and the environment variables are undocumented. Move the notes file into TODO.md or issues.
 

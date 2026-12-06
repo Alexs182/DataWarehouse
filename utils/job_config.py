@@ -82,6 +82,11 @@ class MongoConnectorStage(_StageBase):
 class PostgresConnectorStage(_StageBase):
     stage_type: Literal["connector"]
     connector_type: Literal["postgres"]
+    operation_type: Literal["read", "write"]
+    connection: str = Field(min_length=1)
+    schema: str = Field(min_length=1)
+    table: str = Field(min_length=1)
+    write_mode: Literal["append"]
 
 class FileConnectorStage(_StageBase):
     stage_type: Literal["connector"]
