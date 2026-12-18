@@ -1,0 +1,109 @@
+import os
+import json
+import logging
+from typing import Optional, Dict, Any, List
+from pathlib import Path
+
+import pandas as pd
+
+from connectors.common import Common
+
+class FileConnector(Common):
+    def __init__(self, logger):
+        self.logger = logger
+
+    def _read_data(
+            self, 
+            file_path: Path,
+            file_type: str,
+            read_type: str, 
+            source_name: str
+        ) -> pd.DataFrame:
+
+        file_list = []
+
+        match read_type.lower():
+            case "directory":
+                for root, dirs, files in os.walk(file_path, topdown=False):
+                    for name in files:
+                        file_list.append(os.path.join(root, name))
+            case "file":
+                file_list.append(file_path)
+            case _:
+                self.logger.error(f"Invalid read_type, should be directory or file")
+        
+        dataframe = pd.DataFrame()
+        for files in file_list:
+            tmp_dataframe = self._read_file(
+                file_name=files, 
+                file_type=file_type,
+                source_name=source_name
+            )
+            dataframe = pd.concat([dataframe, tmp_dataframe])
+        
+        return dataframe
+
+    def _read_file(self, file_name: str, file_type: str, source_name: str) -> pd.DataFrame:
+        dataframe = pd.DataFrame()
+        try:
+            match file_type.upper():
+                case "JSON":
+                    dataframe = pd.read_json(file_name)
+                case "CSV":
+                    dataframe = pd.read_csv(file_name)
+
+                case _:
+                    self.logger.error(f"Invalid file_type: {file_type}")
+        except Exception as e:
+            self.logger.error(f"Error reading file: {file_name}. Error: {e}")
+            raise
+
+        return dataframe
+        
+    def _write_file(self, file_name: str, file_type: str, dataframe: pd.DataFrame) -> None:
+
+        try:
+            match file_type.upper():
+                case "CSV":
+                    dataframe.to_csv(
+                        file_name, 
+                        sep='\t', 
+                        encoding='utf-8', 
+                        index=False, 
+                        header=True
+                    )
+                case "JSON":
+                    dataframe.to_json(
+                        file_name, 
+                        orient='records', 
+                        lines=True
+                    )
+
+                case _:
+                    self.logger.error(f"Invalid file_type: {file_type}")
+        except Exception as e:
+            self.logger.error(f"Error writing file: {file_name}. Error: {e}")
+            raise
+
+
+    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame):
+        match config.get("execution_type", "").lower():
+            case "read":
+                dataframe = self._read_data(
+                    file_path=config.get('file_path', ''),
+                    file_type=config.get('file_type', ''),
+                    read_type=config.get('read_type', ''),
+                    source_name=config.get("source_name", '')
+                )
+            case "write":
+                self._write_file(
+                    file_name=config.get('file_path', ''),
+                    file_type=config.get('file_type', ''),
+                    dataframe=dataframe
+                )
+            
+            case _:
+                self.logger.error("No valid postgres execution_type in configuration.")
+                raise ValueError("Invalid execution type for File connector, should be either read or write.")
+
+        return dataframe

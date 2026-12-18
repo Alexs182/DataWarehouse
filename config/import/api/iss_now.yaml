@@ -1,0 +1,37 @@
+job_name: "iss_now_ingest"
+
+stages:
+  - stage_name: "extract"
+    stage_type: "connector"
+    connector_type: "http"
+    is_active: true
+    source_name: "open-notify"
+    endpoint: "http://api.open-notify.org/iss-now.json"
+    method: "GET"
+    params: {}
+
+  - stage_name: "transform"
+    stage_type: "transform"
+    mapper: "iss_now"
+    is_active: true
+
+  - stage_name: "load_operational_store"
+    stage_type: "connector"
+    operation_type: "write"
+    connection: "default_mongodb"
+    connector_type: "mongo"
+    is_active: true
+    execution_type: "write"
+    database: "datawarehouse-dev"
+    collection_name: "iss_now_raw_data"
+
+  - stage_name: "load_insights_store"
+    stage_type: "connector"
+    connector_type: "postgres"
+    operation_type: "write"
+    is_active: false
+    connection: "data_warehouse"
+    schema: "staging"
+    table: "iss_now"
+    write_mode: "append"
+

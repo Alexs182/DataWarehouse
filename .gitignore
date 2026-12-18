@@ -1,7 +1,16 @@
+
+# Custom
+
 config/airflow.cfg
 *.dbtvenv
 
+ingest_engine/tmp/*
 logs/*
+
+*.tar
+*.zip
+
+test/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
