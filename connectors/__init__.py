@@ -3,7 +3,7 @@ from connectors.file_connector import FileConnector
 from connectors.http_connector import HttpConnector
 from connectors.mongo_connector import MongoConnector
 from connectors.postgres_connector import PostgresConnector
-from errors import ConfigError
+from connectors.exceptions import ConfigError
 
 # Keys are the `connector_type` values used in the YAML configs.
 CONNECTORS: dict[str, type[BaseConnector]] = {

@@ -6,7 +6,7 @@ from job_config import CONNECTOR_STAGE_MODELS
 
 from connectors import CONNECTORS, get_connector
 from connectors.base import BaseConnector
-from errors import ConfigError
+from connectors.exceptions import ConfigError
 
 
 def test_registry_entries_are_connectors():
