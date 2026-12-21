@@ -5,7 +5,6 @@ from connectors.http_connector import HttpConnector
 from connectors.mongo_connector import MongoConnector
 from connectors.postgres_connector import PostgresConnector
 
-
 # Keys are the `connector_type` values used in the YAML configs.
 CONNECTORS: dict[str, type[BaseConnector]] = {
     "http": HttpConnector,
