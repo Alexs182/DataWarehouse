@@ -34,6 +34,8 @@ class Run(Common):
 
 
     def execute(self):
+        print(self.dry_run)
+
         stages = self.pipeline_config.get('stages')
         if not stages:
             self.logger.error(f"Invalid config file missing 'stages' block.")
@@ -188,8 +190,8 @@ def add_args():
     parser.add_argument("-c", "--config", type=str, required=True, help="Path to config file")
     parser.add_argument('-e', "--environment", type=str, required=True, help="Environment the run is targeting")
     parser.add_argument("-s", "--stage", type=str, help="Config stage name")
+    parser.add_argument("--dryrun", action=argparse.BooleanOptionalAction, help="Run the pipeline in dry run mode, blocks all writes")
 
-    parser.add_argument("-d", "--dryrun", type=str, required=False, help="Optional dry run mode")
     parser.add_argument("-df", "--dryrunpath", type=str, required=False, help="Dry Run filepath, optional to store dry run outputs in file")
     parser.add_argument("-l", "--loglevel", type=str, help="Level for the logs, default Info")
 
