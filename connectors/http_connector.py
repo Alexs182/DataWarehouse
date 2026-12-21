@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import pandas as pd
 import requests
@@ -12,7 +12,7 @@ from connectors.commonn.shaping import to_dataframe
 
 SECRET_SENTINEL = "ENVsecret"
 SUPPORTED_METHODS = ("GET",)  # extend deliberately, retries below are GET-only
-DEFAULT_TIMEOUT: Tuple[float, float] = (5, 30)  # (connect, read) seconds
+DEFAULT_TIMEOUT: tuple[float, float] = (5, 30)  # (connect, read) seconds
 
 
 def make_session(total_retries: int = 3, backoff: float = 1.0) -> requests.Session:
@@ -35,7 +35,7 @@ class HttpConnector(BaseConnector):
     def __init__(self, logger):
         super().__init__(logger)
         self.raw_data: Any = []
-        self._session: Optional[requests.Session] = None
+        self._session: requests.Session | None = None
 
     def get_raw_response_data(self) -> Any:
         return self.raw_data
@@ -43,7 +43,7 @@ class HttpConnector(BaseConnector):
     # ------------------------------------------------------------------ #
     # Secrets
     # ------------------------------------------------------------------ #
-    def _resolve_secrets(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _resolve_secrets(self, params: dict[str, Any]) -> dict[str, Any]:
         """Return a copy of params with sentinel values swapped for real secrets.
 
         The input dict (which lives inside self.config) is never mutated.
@@ -66,7 +66,7 @@ class HttpConnector(BaseConnector):
         return resolved
 
     @staticmethod
-    def _redact(text: str, secrets: List[str]) -> str:
+    def _redact(text: str, secrets: list[str]) -> str:
         for secret in secrets:
             if secret:
                 text = text.replace(str(secret), "***")
@@ -80,7 +80,7 @@ class HttpConnector(BaseConnector):
             self._session = make_session()
         return self._session
 
-    def fetch(self, endpoint: str, params: Dict[str, Any], method: str = "GET") -> Any:
+    def fetch(self, endpoint: str, params: dict[str, Any], method: str = "GET") -> Any:
         method = (method or "GET").upper()
         if method not in SUPPORTED_METHODS:
             raise ValueError(
@@ -127,7 +127,7 @@ class HttpConnector(BaseConnector):
     # ------------------------------------------------------------------ #
     # Pipeline
     # ------------------------------------------------------------------ #
-    def _ingest(self, endpoint: str, method: str, params: Dict[str, Any]) -> Any:
+    def _ingest(self, endpoint: str, method: str, params: dict[str, Any]) -> Any:
         self.raw_data = self.fetch(endpoint=endpoint, params=params, method=method)
 
         # entry point for raw schema derivation
@@ -141,7 +141,7 @@ class HttpConnector(BaseConnector):
 
         return self.raw_data
 
-    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
+    def run(self, config: dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
         self.config = config
 
         try:

@@ -1,7 +1,8 @@
 # tests/test_mongo_connector.py
+from unittest.mock import MagicMock, patch
+
 import pandas as pd
 import pytest
-from unittest.mock import MagicMock, patch
 
 from connectors.mongo_connector import Connector  # adjust to your real module path
 
@@ -57,9 +58,11 @@ def test_connect_success(connector, config, monkeypatch):
 def test_connect_missing_env_var_raises(connector, config, monkeypatch):
     monkeypatch.delenv("MONGO_URL", raising=False)
 
-    with patch(f"{MODULE}.pymongo.MongoClient"):
-        with pytest.raises(Exception, match="connection url not found"):
-            connector.connect(config)
+    with (
+        patch(f"{MODULE}.pymongo.MongoClient"),
+        pytest.raises(Exception, match="connection url not found")
+    ):
+        connector.connect(config)
 
     connector.logger.error.assert_called_once()
 
@@ -67,11 +70,12 @@ def test_connect_missing_env_var_raises(connector, config, monkeypatch):
 def test_connect_ping_failure_logs_and_reraises(connector, config, monkeypatch):
     monkeypatch.setenv("MONGO_URL", "mongodb://localhost:27017")
 
-    with patch(f"{MODULE}.pymongo.MongoClient") as mock_client_cls:
+    with (
+        patch(f"{MODULE}.pymongo.MongoClient") as mock_client_cls,
+        pytest.raises(ConnectionError)
+    ):
         mock_client_cls.return_value.admin.command.side_effect = ConnectionError("boom")
-
-        with pytest.raises(ConnectionError):
-            connector.connect(config)
+        connector.connect(config)
 
     connector.logger.error.assert_called_once_with("Could not establish connection to server.")
 

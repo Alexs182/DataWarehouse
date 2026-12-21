@@ -1,12 +1,11 @@
 import os
-import json
-import logging
-from typing import Optional, Dict, Any, List
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from connectors.common import Common
+
 
 class FileConnector(Common):
     def __init__(self, logger):
@@ -30,7 +29,7 @@ class FileConnector(Common):
             case "file":
                 file_list.append(file_path)
             case _:
-                self.logger.error(f"Invalid read_type, should be directory or file")
+                self.logger.error("Invalid read_type, should be directory or file")
         
         dataframe = pd.DataFrame()
         for files in file_list:
@@ -86,7 +85,7 @@ class FileConnector(Common):
             raise
 
 
-    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame):
+    def run(self, config: dict[str, Any], dataframe: pd.DataFrame):
         match config.get("execution_type", "").lower():
             case "read":
                 dataframe = self._read_data(

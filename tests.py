@@ -1,19 +1,17 @@
-import sys
-import logging
-import unittest
-from unittest.mock import MagicMock, patch, mock_open
-import pandas as pd
-
 # The module under test is assumed to be named `run` (run.py)
-import importlib, types
+import logging
+import sys
+import types
+import unittest
+from unittest.mock import MagicMock, mock_open, patch
+
+import pandas as pd
 
 # ── inline stub so we can import without the real connectors package ──────────
 connectors_stub = types.ModuleType("connectors")
 sys.modules.setdefault("connectors", connectors_stub)
 
-import main as run_module
-from main import Run, get_config, setup_logs, add_args
-
+from main import Run, add_args, get_config, setup_logs
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -169,9 +167,11 @@ class TestGetModule(unittest.TestCase):
             self.assertIs(result, fake_mod)
 
     def test_raises_on_missing_module(self):
-        with patch("importlib.import_module", side_effect=ModuleNotFoundError):
-            with self.assertRaises(ModuleNotFoundError):
-                Run._get_module("connectors", "nonexistent")
+        with (
+            patch("importlib.import_module", side_effect=ModuleNotFoundError),
+            self.assertRaises(ModuleNotFoundError),
+        ):
+            Run._get_module("connectors", "nonexistent")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -189,9 +189,11 @@ class TestGetConfig(unittest.TestCase):
         self.assertEqual(cfg["job_name"], "my_job")
 
     def test_raises_on_missing_file(self):
-        with patch("builtins.open", side_effect=FileNotFoundError):
-            with self.assertRaises(Exception, msg="Missing config for execution"):
-                get_config("missing.yaml", self._logger())
+        with (
+            patch("builtins.open", side_effect=FileNotFoundError),
+            self.assertRaises(FileNotFoundError),
+        ):
+            get_config("missing.yaml", self._logger())
 
     def test_returns_dict(self):
         yaml_content = "job_name: x\n"
@@ -245,9 +247,8 @@ class TestSetupLogs(unittest.TestCase):
 
 class TestAddArgs(unittest.TestCase):
     def test_config_required(self):
-        with patch("sys.argv", ["prog"]):
-            with self.assertRaises(SystemExit):
-                add_args()
+        with patch("sys.argv", ["prog"]), self.assertRaises(SystemExit):
+            add_args()
 
     def test_config_parsed(self):
         with patch("sys.argv", ["prog", "-c", "path/to/config.yaml"]):

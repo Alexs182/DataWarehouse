@@ -1,9 +1,9 @@
-from typing import Any
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
 from transforms.mappers.map_assist import BaseMapper
+
 
 class Mapper(BaseMapper):
     entity_type = "WEATHER"
@@ -72,7 +72,7 @@ class Mapper(BaseMapper):
                 
             }
 
-            yield entity_id, entity, datetime.fromtimestamp(dt, timezone.utc).isoformat()
+            yield entity_id, entity, datetime.fromtimestamp(dt, UTC).isoformat()
 
 
 # python3 -m transforms.mappers.openweathermap_weather

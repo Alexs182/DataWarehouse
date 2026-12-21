@@ -2,11 +2,11 @@ import logging
 
 import pandas as pd
 import pytest
+from job_config import CONNECTOR_STAGE_MODELS
 
 from connectors import CONNECTORS, get_connector
 from connectors.base import BaseConnector
 from errors import ConfigError
-from job_config import CONNECTOR_STAGE_MODELS
 
 
 def test_registry_entries_are_connectors():

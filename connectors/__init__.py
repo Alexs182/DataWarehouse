@@ -1,14 +1,12 @@
-from typing import Dict, Type
-
 from connectors.base import BaseConnector
+from connectors.file_connector import FileConnector
 from connectors.http_connector import HttpConnector
 from connectors.mongo_connector import MongoConnector
 from connectors.postgres_connector import PostgresConnector
-from connectors.file_connector import FileConnector
 from errors import ConfigError
 
 # Keys are the `connector_type` values used in the YAML configs.
-CONNECTORS: Dict[str, Type[BaseConnector]] = {
+CONNECTORS: dict[str, type[BaseConnector]] = {
     "http": HttpConnector,
     "mongo": MongoConnector,
     "postgres": PostgresConnector,
@@ -16,7 +14,7 @@ CONNECTORS: Dict[str, Type[BaseConnector]] = {
 }
 
 
-def get_connector(connector_type: str) -> Type[BaseConnector]:
+def get_connector(connector_type: str) -> type[BaseConnector]:
     try:
         return CONNECTORS[connector_type]
     except KeyError:

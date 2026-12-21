@@ -63,3 +63,22 @@ folder for manual review and movement into the models folder for DBT.
 
 docker build --platform linux/amd64 -t ingest:0.1.0 .
 docker save ingest:0.1.0 -o ingest-0.1.0.tar
+
+
+### Package and dependancy management
+
+Package management is handled by uv. 
+
+To install dependancies:
+
+```bash
+uv sync
+```
+
+### Linting
+
+Linting is run via ruff. To execute a lint check run:
+
+```bash
+uv run ruff check --fix
+```

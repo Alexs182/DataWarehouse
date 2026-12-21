@@ -1,10 +1,9 @@
 
-from datetime import datetime, timezone
-from typing import Iterable
+from datetime import UTC, datetime
+
 import pandas as pd
 
 from transforms.mappers.map_assist import BaseMapper
-
 
 # Docs:
 # https://docs.coingecko.com/demo/reference/exchanges-list
@@ -23,7 +22,7 @@ class Mapper(BaseMapper):
     def records(self, raw):
         # Raw data contains no natural key and no timestamp so a proxy needs
         # to be included in place
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for row in raw.to_dict('records'):
             entity_id = row.get('id')

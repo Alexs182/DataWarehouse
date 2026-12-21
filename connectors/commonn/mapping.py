@@ -1,5 +1,6 @@
 import importlib
 
+
 def load_mapper(name: str, logger):
     try:
         module = importlib.import_module(f"transforms.mappers.{name}")

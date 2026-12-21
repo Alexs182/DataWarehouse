@@ -2,7 +2,7 @@
  
 Requires pydantic >= 2.5.
 """
-from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Annotated, Any, Literal
  
 from pydantic import (
     BaseModel,
@@ -45,10 +45,10 @@ class HttpConnectorStage(_StageBase):
     operation_type: Literal["read"] = "read"  # the http connector only reads
     endpoint: str = Field(pattern=r"^https?://")
     method: Literal["GET"] = "GET"
-    params: Dict[str, Any] = {}
-    secrets: Dict[str, str] = {}  # param name -> env var name
-    timeout: Tuple[float, float] = (5, 30)
-    source_shape: Optional[Dict[str, Any]] = None
+    params: dict[str, Any] = {}
+    secrets: dict[str, str] = {}  # param name -> env var name
+    timeout: tuple[float, float] = (5, 30)
+    source_shape: dict[str, Any] | None = None
     source_name: str = Field(min_lenth=1)
     data_schema: DataSchemaConfig = DataSchemaConfig()
  
@@ -94,11 +94,11 @@ class FileConnectorStage(_StageBase):
  
 class TransformStage(_StageBase):
     stage_type: Literal["transform"]
-    mapper: Optional[Union[str, Dict[str, Any]]] = None
+    mapper: str | dict[str, Any] | None = None
     # add the keys your transform stage actually requires here
  
  
-def _stage_tag(v: Any) -> Optional[str]:
+def _stage_tag(v: Any) -> str | None:
     get = v.get if isinstance(v, dict) else lambda k: getattr(v, k, None)
     if get("stage_type") == "transform":
         return "transform"
@@ -108,20 +108,14 @@ def _stage_tag(v: Any) -> Optional[str]:
  
  
 Stage = Annotated[
-    Union[
-        Annotated[TransformStage, Tag("transform")],
-        Annotated[HttpConnectorStage, Tag("connector:http")],
-        Annotated[MongoConnectorStage, Tag("connector:mongo")],
-        Annotated[PostgresConnectorStage, Tag("connector:postgres")],
-        Annotated[FileConnectorStage, Tag("connector:file")],
-    ],
+    Annotated[TransformStage, Tag("transform")] | Annotated[HttpConnectorStage, Tag("connector:http")] | Annotated[MongoConnectorStage, Tag("connector:mongo")] | Annotated[PostgresConnectorStage, Tag("connector:postgres")] | Annotated[FileConnectorStage, Tag("connector:file")],
     Discriminator(_stage_tag),
 ]
  
  
 class PipelineConfig(_Strict):
     job_name: str = Field(min_length=1)
-    stages: List[Stage] = Field(min_length=1)
+    stages: list[Stage] = Field(min_length=1)
  
  
 def _precheck(raw: Any) -> None:

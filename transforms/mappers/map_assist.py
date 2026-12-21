@@ -1,9 +1,11 @@
 import datetime
-from typing import Iterable, ClassVar
-import sqlalchemy as sa
+from abc import ABC, abstractmethod
+from collections.abc import Iterable
+from typing import ClassVar
 
 import pandas as pd
-from abc import ABC, abstractmethod
+import sqlalchemy as sa
+
 
 class BaseMapper(ABC):
     entity_type: ClassVar[str]
@@ -18,7 +20,7 @@ class BaseMapper(ABC):
         '''yield (entity_key, entity_dict, source_timestamp)'''
 
     def map(self, raw) -> pd.DataFrame:
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = datetime.datetime.now(datetime.UTC)
         rows = []
 
         for key, entity, src_ts in self.records(raw):
@@ -33,12 +35,12 @@ class BaseMapper(ABC):
         return pd.DataFrame(rows)
 
 
-class MapAssist():
+class MapAssist:
     def __init__(self):
         pass
 
     def get_date_time(self):
-        return datetime.datetime.now(datetime.timezone.utc)
+        return datetime.datetime.now(datetime.UTC)
     
     def create_table_from_dict(self, data):
         columns = []

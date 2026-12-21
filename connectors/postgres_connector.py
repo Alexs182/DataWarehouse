@@ -1,15 +1,15 @@
 
-import os
 import json
-import logging
-from typing import Optional, Dict, Any
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import SQLAlchemyError, ArgumentError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.types import JSON
 
 from connectors.common import Common
+from connectors.exceptions import ConfigError
+
 
 class PostgresConnector(Common):
 
@@ -25,12 +25,12 @@ class PostgresConnector(Common):
             raise
         self.logger.info("Postgres connection check passed.")
 
-    def connect(self, config: Dict[str, Any]):
+    def connect(self, config: dict[str, Any]):
         connection = config.get("connection", "")
         self.server_url = self.require_env(connection)
         if not self.server_url:
-            self.logger.error(f"Connection: {connection} not found in environment variables, check .env file and config.")
-            raise Exception("Postgres connection url not found.")
+            msg = f"Connection: {connection} not found in environment variables, check .env file and config."
+            raise ConfigError(msg)
 
         self.engine = create_engine(self.server_url, pool_pre_ping=True)
         self.check_server()
@@ -43,7 +43,8 @@ class PostgresConnector(Common):
     def _write_data(self, dataframe, write_mode: str, schema: str, table: str) -> None:
 
         if write_mode not in ["fail", "replace", "append", "delete_rows"]:
-            raise Exception(f"Invalid write mode {write_mode} should be one of: fail, replace, append, delete_rows")
+            msg = f"Invalid write mode {write_mode} should be one of: fail, replace, append, delete_rows"
+            raise ConfigError(msg)
 
         if 'entity' in dataframe.columns:
             dataframe['entity'] = dataframe['entity'].apply(lambda x: json.dumps(x) if isinstance(x, dict) else x )
