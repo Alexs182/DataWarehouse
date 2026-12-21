@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict
+from typing import Any
 
 import pandas as pd
 
@@ -12,8 +12,8 @@ class BaseConnector(Common, ABC):
 
     def __init__(self, logger):
         self.logger = logger
-        self.config: Dict[str, Any] = {}
+        self.config: dict[str, Any] = {}
 
     @abstractmethod
-    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
+    def run(self, config: dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
         """Execute the stage described by `config`; return the resulting dataframe."""

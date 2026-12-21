@@ -1,7 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import pandas as pd
 
 from transforms.mappers.map_assist import BaseMapper
+
 
 class Mapper(BaseMapper):
     entity_type = 'ISS_NOW'
@@ -17,7 +19,7 @@ class Mapper(BaseMapper):
                 'latitude': float(lat) if pd.notna(lat) else None,
                 'longitude': float(lon) if pd.notna(lon) else None,
             }
-            yield str(ts), entity, datetime.fromtimestamp(ts, timezone.utc).isoformat()
+            yield str(ts), entity, datetime.fromtimestamp(ts, UTC).isoformat()
 
 
 # python3 -m transforms.mappers.iss_now

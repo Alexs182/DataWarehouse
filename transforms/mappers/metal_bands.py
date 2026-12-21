@@ -1,7 +1,7 @@
-import sys
 import pandas as pd
 
 from transforms.mappers.map_assist import MapAssist
+
 
 class Mapper(MapAssist):
     def __init__(self):

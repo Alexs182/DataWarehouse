@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import pandas as pd
 
 from transforms.mappers.map_assist import BaseMapper
-
 
 # URL: http://api.open-notify.org/astros.json
 # {
@@ -30,7 +30,7 @@ class Mapper(BaseMapper):
     def records(self, raw):
         # Raw data contains no natural key and no timestamp so a proxy needs
         # to be included in place
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for row in raw.to_dict('records'):
             number = row.get('number')

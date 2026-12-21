@@ -1,25 +1,24 @@
 
+import argparse
+import importlib
+import logging
 import os
 import sys
-import yaml
-import copy
-import uuid
-import argparse
-import logging
-import importlib
-from typing import Any, Dict
+from typing import Any
 
 #from pythonjsonlogger.json import JsonFormatter
 import pandas as pd
+import yaml
 from dotenv import load_dotenv
 
+from connectors import get_connector
 from connectors.common import Common
 from connectors.commonn.mapping import load_mapper, map_data
-from connectors import get_connector
 from utils.job_config import ConfigError, load_pipeline_config
 
+
 class Run(Common):
-    def __init__(self, config, args: Dict[str, Any]):
+    def __init__(self, config, args: dict[str, Any]):
         self.dry_run = args['dry_run']
         self.dry_run_file_path = args['dry_run_file_path']
         self.stage = args['stage']
@@ -38,15 +37,15 @@ class Run(Common):
 
         stages = self.pipeline_config.get('stages')
         if not stages:
-            self.logger.error(f"Invalid config file missing 'stages' block.")
-            raise
+            msg = ("Invalid config file missing 'stages' block.")
+            raise ConfigError(msg)
 
         # Overide to execute single stage from pipeline
         if self.stage:
             stages = [s for s in stages if s.get('stage_name') == self.stage]
             if not stages:
-                self.logger.error(f"Override stage_name: {self.stage} not found in config.")
-                raise
+                msg = f"Override stage_name: {self.stage} not found in config."
+                raise ConfigError(msg)
 
         stage_names = [s.get('stage_name', 'UNNAMED') for s in stages]
         self.logger.info(f"Execution identified {len(stage_names)} to run: {', '.join(stage_names)}")
@@ -79,8 +78,8 @@ class Run(Common):
                         self.dataframe = map_data(mapper=mapper, logger=self.logger, records=self.dataframe)
 
                     case _:
-                        self.logger.error(f"Invalid stage_type in stage: {stage_name}")
-                        raise
+                        msg = f"Invalid stage_type in stage: {stage_name}"
+                        raise ConfigError(msg)
 
 
                 # If the pipeline execution is in debug mode each stage's output
@@ -89,8 +88,8 @@ class Run(Common):
                     self._dry_run(stage_name)
                 
 
-        except Exception as e:
-            self.logger.error(f"Job failed: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception("Job failed")
             self._log_end(success=False)
             raise
 
@@ -117,7 +116,7 @@ class Run(Common):
         self.logger.info(f"Job {self.job_name} complete with status: {status}")
         self.logger.info(f"Records processed: {records_processed}")
 
-def run_job(args: Dict[str, Any], logger):
+def run_job(args: dict[str, Any], logger):
     raw = get_config(args['config'], logger)
     config = load_pipeline_config(raw).model_dump()
 
@@ -136,7 +135,7 @@ def get_config(config_file: str, logger):
 
 def setup_logs(loglevel: str, job_name: str, environment: str):
 
-    logname = f"logs/ingest_engine_logs.log"
+    # logname = "logs/ingest_engine_logs.log"
 
     logger = logging.getLogger(__name__)
     logger.setLevel(logging.DEBUG)
@@ -221,6 +220,5 @@ if __name__ == "__main__":
         # Airflow/k8s can treat it differently from a transient failure.
         logger.error(f"Configuration error: {e}")
         sys.exit(2)
-    except Exception as e:
-        logger.error(e)
+    except Exception: # noqa: BLE001 - already logged by the job
         sys.exit(1)

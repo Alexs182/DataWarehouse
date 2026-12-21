@@ -1,13 +1,14 @@
 
-import os
-from typing import Dict, Any
+from typing import Any
 
+import pandas as pd
 import pymongo
 from pymongo.errors import BulkWriteError
-import pandas as pd
 
 from connectors.base import BaseConnector
 from connectors.commonn.config import require_env
+from connectors.exceptions import ConfigError
+
 
 class MongoConnector(BaseConnector):
     def __init__(self, logger):
@@ -25,12 +26,12 @@ class MongoConnector(BaseConnector):
             self.logger.error(f"Database '{database}' not found on server.")
             raise ValueError(f"Database '{database}' not found.")
 
-    def connect(self, config: Dict[str, Any]) -> None:
+    def connect(self, config: dict[str, Any]) -> None:
         connection = config.get("connection", "")
         self.server_url = require_env(connection)
         if not self.server_url:
-            self.logger.error(f"Connection {connection} not found in environment variables, check .env file and config.")
-            raise Exception("MongoDB connection url not found.")
+            msg = f"Connection {connection} not found in environment variables, check .env file and config."
+            raise ConfigError(msg)
 
         self.client = pymongo.MongoClient(self.server_url, serverSelectionTimeoutMS=30000)
         self.check_server()
@@ -60,7 +61,7 @@ class MongoConnector(BaseConnector):
 
         return recordCount
 
-    def run(self, config: Dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
+    def run(self, config: dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
 
         self.connect(config=config)
 

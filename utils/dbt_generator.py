@@ -1,14 +1,16 @@
 
-import os
-import yaml
-import json
 import argparse
+import json
+import os
 from pathlib import Path
 
-import pandas as pd 
+import pandas as pd
+import yaml
 from jinja2 import Environment, FileSystemLoader
 
-from connectors.postgres_connector import PostgresConnector 
+from connectors.exceptions import ConfigError
+from connectors.postgres_connector import PostgresConnector
+
 
 class TemplateWriter:
     def __init__(self, template_root):
@@ -125,7 +127,8 @@ def get_config(config_file: str):
 
             return config
     except FileNotFoundError:
-        raise Exception("Missing config for execution")
+        msg = "Missing config for execution"
+        raise ConfigError(msg)
 
 def add_args():
     parser = argparse.ArgumentParser(

@@ -1,6 +1,5 @@
 
-from typing import Any
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -40,7 +39,7 @@ class Mapper(BaseMapper):
                 'last_updated': last_updated
             }
 
-            yield str(last_updated), entity, datetime.fromtimestamp(last_updated, timezone.utc).isoformat()
+            yield str(last_updated), entity, datetime.fromtimestamp(last_updated, UTC).isoformat()
 
 # python3 -m transforms.mappers.coingecko_simpleprice
 

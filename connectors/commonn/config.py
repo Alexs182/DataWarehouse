@@ -1,5 +1,6 @@
 import os
 
+
 def require_env(name: str) -> str:
     value = os.getenv(name or '')
     if not value:

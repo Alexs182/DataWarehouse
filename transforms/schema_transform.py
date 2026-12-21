@@ -1,10 +1,7 @@
 
-import sys
-import os
-import io
-import json
 import datetime
-from typing import Dict, List, Optional, Any
+import json
+from typing import Any
 
 import pandas as pd
 from genson import SchemaBuilder
@@ -22,14 +19,14 @@ PANDAS_TYPE_MAP = {
     "datetime64[ns]": "datetime",
 }
 
-class Transform():
+class Transform:
     def __init__(
             self,
             logger
         ):
         self.logger = logger
 
-    def _get_schema_list(self, data: List[Dict[str, Any]]):
+    def _get_schema_list(self, data: list[dict[str, Any]]):
 
         if isinstance(data, dict):
             data = [data]
@@ -49,7 +46,7 @@ class Transform():
         print(flattened_schema)
         return flattened_schema
 
-    def _get_schema_dataframe(self, dataframe: pd.DataFrame) -> Dict[str, Any]:
+    def _get_schema_dataframe(self, dataframe: pd.DataFrame) -> dict[str, Any]:
         schema = {
             col: {"type": PANDAS_TYPE_MAP.get(str(dtype), str(dtype))}
             for col, dtype in dataframe.dtypes.items()
@@ -119,10 +116,10 @@ class Transform():
             self,
             schema_type: str,
             pipeline_name: str,
-            data: List[Dict[str, Any]] | pd.DataFrame
+            data: list[dict[str, Any]] | pd.DataFrame
         ):
 
-        if isinstance(data, list) or isinstance(data, dict):
+        if isinstance(data, (list, dict)):
             schema = self._get_schema_list(data)
         elif isinstance(data, pd.DataFrame):
             schema = self._get_schema_dataframe(data)

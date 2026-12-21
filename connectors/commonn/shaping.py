@@ -1,23 +1,24 @@
 
-from typing import List, Dict, Any, Optional, Callable, Union
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
 
-Payload = Union[List[Any], Dict[Any, Any]]
+Payload = list[Any] | dict[Any, Any]
 
 @dataclass(frozen=True)
 class ShapeConfig:
     """Per-endpoint description of how the JSON response is laid out."""
     shape: str = "records"                  # records | keyed | columnar | rows | envelope
-    record_path: Optional[str] = None       # envelope: dotted path to the list, e.g. "data.items"
-    meta: Optional[List[str]] = None        # envelope: parent fields to carry onto each row
-    columns: Optional[List[str]] = None     # rows: column names for list-of-lists payloads
+    record_path: str | None = None       # envelope: dotted path to the list, e.g. "data.items"
+    meta: list[str] | None = None        # envelope: parent fields to carry onto each row
+    columns: list[str] | None = None     # rows: column names for list-of-lists payloads
     id_col: str = "id"                      # keyed: column name for the dict key
     sep: str = "."                          # separator for flattened nested fields
 
     @classmethod
-    def from_dict(cls, cfg: Optional[Dict[str, Any]]) -> "ShapeConfig":
+    def from_dict(cls, cfg: dict[str, Any] | None) -> ShapeConfig:
         return cls(**(cfg or {}))
 
 @staticmethod
@@ -66,7 +67,7 @@ def _shape_envelope(payload: Payload, cfg: ShapeConfig) -> pd.DataFrame:
         sep=cfg.sep,
     )
 
-_HANDLERS: Dict[str, Callable[[Payload, ShapeConfig], pd.DataFrame]] = {
+_HANDLERS: dict[str, Callable[[Payload, ShapeConfig], pd.DataFrame]] = {
     "records": _shape_records,
     "keyed": _shape_keyed,
     "columnar": _shape_columnar,
@@ -74,7 +75,7 @@ _HANDLERS: Dict[str, Callable[[Payload, ShapeConfig], pd.DataFrame]] = {
     "envelope": _shape_envelope,
 }
 
-def to_dataframe(records: Payload, shape_config: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
+def to_dataframe(records: Payload, shape_config: dict[str, Any] | None = None) -> pd.DataFrame:
     if not records:
         return pd.DataFrame()
     cfg = ShapeConfig.from_dict(shape_config)
