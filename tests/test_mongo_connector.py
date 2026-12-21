@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from connectors.mongo_connector import Connector  # adjust to your real module path
+from connectors.mongo_connector import MongoConnector  # adjust to your real module path
 
 MODULE = "connectors.mongo_connector"  # used as the patch target prefix
 
@@ -17,7 +17,7 @@ def logger():
 @pytest.fixture
 def connector(logger):
     with patch(f"{MODULE}.load_dotenv"):
-        return Connector(logger)
+        return MongoConnector(logger)
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 import pytest
-from job_config import CONNECTOR_STAGE_MODELS
+from utils.job_config import CONNECTOR_STAGE_MODELS
 
 from connectors import CONNECTORS, get_connector
 from connectors.base import BaseConnector
