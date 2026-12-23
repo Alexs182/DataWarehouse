@@ -4,13 +4,6 @@ Requires pydantic >= 2.5.
 """
 from typing import Annotated, Any, Literal
 
-from connectors.base import BaseConnector
-from connectors.exceptions import ConfigError
-from connectors.file_connector import FileConnector
-from connectors.http_connector import HttpConnector
-from connectors.mongo_connector import MongoConnector
-from connectors.postgres_connector import PostgresConnector
- 
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -20,7 +13,14 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
- 
+
+from connectors.base import BaseConnector
+from connectors.exceptions import ConfigError
+from connectors.file_connector import FileConnector
+from connectors.http_connector import HttpConnector
+from connectors.mongo_connector import MongoConnector
+from connectors.postgres_connector import PostgresConnector
+
 SECRET_SENTINEL = "ENVsecret"
  
 # Single source of truth for loadable connectors. Add an entry here AND a
@@ -35,11 +35,7 @@ CONNECTOR_STAGE_MODELS: dict[str, type[BaseConnector]] = {
 CONNECTOR_TYPES = tuple(CONNECTOR_STAGE_MODELS)
 STAGE_TYPES = ("connector", "transform")
  
- 
-class ConfigError(ValueError):
-    pass
- 
- 
+
 class _Strict(BaseModel):
     # extra="forbid": typos ("enpoint") fail loudly instead of silently defaulting
     model_config = ConfigDict(extra="forbid", frozen=True)

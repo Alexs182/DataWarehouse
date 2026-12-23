@@ -146,7 +146,7 @@ def test_write_insert_failure_logs_and_reraises(connector, df):
 
 def test_run_write_dispatches(connector, config, df):
     with (
-        patch.object(connector, "connect") as mock_connect,
+        patch.object(connector, "connect"),
         patch.object(connector, "write", return_value=2) as mock_write,
         patch.object(connector, "disconnect") as mock_disconnect,
     ):
@@ -170,9 +170,9 @@ def test_run_disconnects_when_write_fails(connector, config, df):
         patch.object(connector, "connect"),
         patch.object(connector, "write", side_effect=RuntimeError("boom")),
         patch.object(connector, "disconnect") as mock_disconnect,
+        pytest.raises(RuntimeError, match="boom")
     ):
-        with pytest.raises(RuntimeError, match="boom"):
-            connector.run(config, df)
+        connector.run(config, df)
 
     mock_disconnect.assert_called_once()
 

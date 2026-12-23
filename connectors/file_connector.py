@@ -7,7 +7,6 @@ import pandas as pd
 from connectors.base import BaseConnector
 
 
-
 class FileConnector(BaseConnector):
     def __init__(self, logger):
         self.logger = logger
