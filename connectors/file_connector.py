@@ -4,10 +4,11 @@ from typing import Any
 
 import pandas as pd
 
-from connectors.common import Common
+from connectors.base import BaseConnector
 
 
-class FileConnector(Common):
+
+class FileConnector(BaseConnector):
     def __init__(self, logger):
         self.logger = logger
 

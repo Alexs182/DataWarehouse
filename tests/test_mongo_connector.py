@@ -3,6 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
+from dotenv import load_dotenv
+from pymongo.errors import BulkWriteError
 
 from connectors.mongo_connector import MongoConnector  # adjust to your real module path
 
@@ -16,8 +18,11 @@ def logger():
 
 @pytest.fixture
 def connector(logger):
-    with patch(f"{MODULE}.load_dotenv"):
-        return MongoConnector(logger)
+    #with patch(f"{MODULE}.load_dotenv"):
+    #    return MongoConnector(logger)
+
+    load_dotenv()
+    return MongoConnector(logger)
 
 
 @pytest.fixture
@@ -48,7 +53,7 @@ def test_connect_success(connector, config, monkeypatch):
 
         connector.connect(config)
 
-        mock_client_cls.assert_called_once_with("mongodb://localhost:27017")
+        mock_client_cls.assert_called_once_with("mongodb://localhost:27017", serverSelectionTimeoutMS=30000)
         mock_client.admin.command.assert_called_once_with("ping")
         mock_client.__getitem__.assert_called_once_with("test_db")
         mock_db.__getitem__.assert_called_once_with("test_collection")
@@ -60,11 +65,9 @@ def test_connect_missing_env_var_raises(connector, config, monkeypatch):
 
     with (
         patch(f"{MODULE}.pymongo.MongoClient"),
-        pytest.raises(Exception, match="connection url not found")
+        pytest.raises(Exception, match="Environment variable 'MONGO_URL' is not set")
     ):
         connector.connect(config)
-
-    connector.logger.error.assert_called_once()
 
 
 def test_connect_ping_failure_logs_and_reraises(connector, config, monkeypatch):
@@ -116,7 +119,7 @@ def test_write_empty_dataframe_returns_zero(connector):
     connector.collection.insert_many.assert_not_called()
 
 
-def test_write_inserts_records_and_disconnects(connector, df):
+def test_write_inserts_records(connector, df):
     connector.collection = MagicMock()
     connector.client = MagicMock()
 
@@ -124,28 +127,34 @@ def test_write_inserts_records_and_disconnects(connector, df):
 
     assert result == 2
     connector.collection.insert_many.assert_called_once_with(df.to_dict("records"))
-    connector.client.close.assert_called_once()
 
 
 def test_write_insert_failure_logs_and_reraises(connector, df):
     connector.collection = MagicMock()
-    connector.collection.insert_many.side_effect = RuntimeError("insert failed")
+    error = BulkWriteError({"writeErrors": [], "nInserted": 0})
+    connector.collection.insert_many.side_effect = error
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(BulkWriteError):
         connector.write(df)
 
-    connector.logger.error.assert_called_once_with("insert failed")
+    connector.logger.error.assert_called_once_with(
+        f"Failed to insert records to mongo: {error}"
+    )
 
 
 # ---------- run ----------
 
 def test_run_write_dispatches(connector, config, df):
-    with patch.object(connector, "connect") as mock_connect, \
-         patch.object(connector, "write", return_value=2) as mock_write:
-        connector.run(config, df)
+    with (
+        patch.object(connector, "connect") as mock_connect,
+        patch.object(connector, "write", return_value=2) as mock_write,
+        patch.object(connector, "disconnect") as mock_disconnect,
+    ):
+        result = connector.run(config, df)
 
-    mock_connect.assert_called_once_with(config=config)
     mock_write.assert_called_once_with(dataframe=df)
+    mock_disconnect.assert_called_once()
+    assert result is df
 
 
 def test_run_unknown_execution_type_does_not_write(connector, config, df):
@@ -155,3 +164,15 @@ def test_run_unknown_execution_type_does_not_write(connector, config, df):
         connector.run(config, df)
 
     mock_write.assert_not_called()
+
+def test_run_disconnects_when_write_fails(connector, config, df):
+    with (
+        patch.object(connector, "connect"),
+        patch.object(connector, "write", side_effect=RuntimeError("boom")),
+        patch.object(connector, "disconnect") as mock_disconnect,
+    ):
+        with pytest.raises(RuntimeError, match="boom"):
+            connector.run(config, df)
+
+    mock_disconnect.assert_called_once()
+

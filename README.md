@@ -2,9 +2,7 @@
 
 ## Testing Configs
 
-```bash
-python -m pytest -v
-```
+
 
 ```bash
 python3 main.py -c config/development/test_1.yaml -e dev
@@ -81,4 +79,12 @@ Linting is run via ruff. To execute a lint check run:
 
 ```bash
 uv run ruff check --fix
+```
+
+### Tests
+
+Run the tests via uv:
+
+```bash
+uv run python -m pytest -v
 ```
