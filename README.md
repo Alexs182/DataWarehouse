@@ -59,9 +59,13 @@ folder for manual review and movement into the models folder for DBT.
 
 
 
+### Local build
+Just for testing to stop the waste of github action tokens.
+
+```bash
 docker build --platform linux/amd64 -t ingest:0.1.0 .
 docker save ingest:0.1.0 -o ingest-0.1.0.tar
-
+```
 
 ### Package and dependancy management
 

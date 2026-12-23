@@ -134,3 +134,22 @@ class Transform:
 
         self._insert_schema(schema_dataframe)
 
+
+
+#    def get_schema(
+#            self,
+#            logger,
+#            schema_type: str,
+#            pipeline_name: str,
+#            records: list[dict[str, Any]] | pd.DataFrame
+#        ):
+
+#        Transform(
+#            logger=logger
+#        ).run(  
+#            data=records,
+#            schema_type=schema_type,
+#            pipeline_name=pipeline_name
+#        )
+
+

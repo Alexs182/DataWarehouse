@@ -8,7 +8,7 @@ from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.types import JSON
 
 from connectors.base import BaseConnector
-from connectors.commonn.config import require_env
+from connectors.common.config import require_env
 from connectors.exceptions import ConfigError
 
 
