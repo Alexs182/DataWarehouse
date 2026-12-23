@@ -7,11 +7,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.types import JSON
 
-from connectors.common import Common
+from connectors.base import BaseConnector
+from connectors.commonn.config import require_env
 from connectors.exceptions import ConfigError
 
 
-class PostgresConnector(Common):
+class PostgresConnector(BaseConnector):
 
     def __init__(self, logger):
         self.logger = logger
@@ -27,7 +28,7 @@ class PostgresConnector(Common):
 
     def connect(self, config: dict[str, Any]):
         connection = config.get("connection", "")
-        self.server_url = self.require_env(connection)
+        self.server_url = require_env(connection)
         if not self.server_url:
             msg = f"Connection: {connection} not found in environment variables, check .env file and config."
             raise ConfigError(msg)

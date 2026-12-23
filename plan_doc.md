@@ -244,6 +244,7 @@ and Argo rolls it out. Rolling back is a git revert. No hand-built tarballs.
 ### Decisions
 
 Where CI runs. Three options:
+
 - GitHub Actions with GHCR (recommended start): no CI infrastructure to run, images pushed to GitHub's 
   registry, and k3s pulls over the internet. Use a public repo or a pull secret for a private one.
 - Local registry plus a self-hosted runner: everything stays on the LAN and pulls are fast, but you 
@@ -256,6 +257,7 @@ This plan assumes GitHub. The stages translate to the others.
 Where manifests live. Keep the gitops repo separate from the application repo. CI in the app repo pushes a small commit (an image tag bump) to the gitops repo using a deploy key or fine-grained token scoped to that repo only.
 Tagging. Immutable tags only: the short git SHA on every build, plus a semver tag for releases you cut deliberately. Manifests reference the SHA tag.
 Pipeline stages
+
 1.  Lint and types: ruff, and mypy on the connector interfaces if you want it.
 2.  Unit tests: pytest with recorded HTTP responses (respx or vcrpy) for each connector, plus pydantic schema tests so API drift fails in CI rather than in production.
 3.  Integration test: a Mongo service container, with the engine run in dry-run and then real mode against a throwaway database, asserting document counts and indexes.

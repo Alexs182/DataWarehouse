@@ -13,6 +13,7 @@ from connectors.exceptions import ConfigError
 class MongoConnector(BaseConnector):
     def __init__(self, logger):
         self.logger = logger
+        self.client = None
 
     def check_server(self) -> None:
         try:
@@ -44,8 +45,9 @@ class MongoConnector(BaseConnector):
 
 
     def disconnect(self):
-        self.client.close()
-        self.logger.info("Mongo Connection closed.")
+        if self.client is not None:
+            self.client.close()
+            self.logger.info("Mongo Connection closed.")
 
     def write(self, dataframe: pd.DataFrame) -> int:
         recordCount = len(dataframe.index)
@@ -63,9 +65,9 @@ class MongoConnector(BaseConnector):
 
     def run(self, config: dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
 
-        self.connect(config=config)
-
         try:
+            self.connect(config=config)
+
             match config.get('execution_type'):
                 case "write":
                     record_count = self.write(dataframe=dataframe)
