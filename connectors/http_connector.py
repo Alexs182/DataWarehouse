@@ -7,8 +7,8 @@ from requests.exceptions import HTTPError, RequestException
 from urllib3.util.retry import Retry
 
 from connectors.base import BaseConnector
-from connectors.commonn.config import require_env
-from connectors.commonn.shaping import to_dataframe
+from connectors.common.config import require_env
+from connectors.common.shaping import to_dataframe
 
 SECRET_SENTINEL = "ENVsecret"
 SUPPORTED_METHODS = ("GET",)  # extend deliberately, retries below are GET-only

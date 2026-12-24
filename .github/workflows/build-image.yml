@@ -15,7 +15,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
       - run: uv run ruff check .
-      - run: uv run pytest -q
+      - run: uv run python -m pytest -q
         env:
           default_mongodb: mongodb://localhost:27017/ci
   image:

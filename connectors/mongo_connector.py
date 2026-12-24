@@ -6,7 +6,7 @@ import pymongo
 from pymongo.errors import BulkWriteError
 
 from connectors.base import BaseConnector
-from connectors.commonn.config import require_env
+from connectors.common.config import require_env
 from connectors.exceptions import ConfigError
 
 

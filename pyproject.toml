@@ -3,6 +3,9 @@ name = "datawarehouse"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "dagster==1.13.33",
+    "dagster-k8s==0.29.33",
+    "dagster-postgres==0.29.33",
     "genson==1.3.0",
     "jinja2==3.1.6",
     "pandas==3.0.1",
