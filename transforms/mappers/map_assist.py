@@ -24,13 +24,13 @@ class BaseMapper(ABC):
         rows = []
 
         for key, entity, src_ts in self.records(raw):
-            stamp = src_ts or now.isoformat()
+            stamp = src_ts or now
             rows.append({
                 'event_id': f'{self.entity_type}_{key}_{stamp}',
                 'entity_id': f'{self.entity_type}_{key}',
                 'entity': entity,
                 'event_occurred_timestamp': stamp,
-                'event_ingested_timestamp': now.isoformat()
+                'event_ingested_timestamp': now
             })
         return pd.DataFrame(rows)
 

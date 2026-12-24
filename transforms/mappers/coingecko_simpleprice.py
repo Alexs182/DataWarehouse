@@ -39,7 +39,7 @@ class Mapper(BaseMapper):
                 'last_updated': last_updated
             }
 
-            yield str(last_updated), entity, datetime.fromtimestamp(last_updated, UTC).isoformat()
+            yield str(last_updated), entity, datetime.fromtimestamp(last_updated, UTC)
 
 # python3 -m transforms.mappers.coingecko_simpleprice
 

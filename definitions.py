@@ -1,11 +1,28 @@
-"""Dagster code location. Phase 1: each asset wraps the existing CLI."""
+"""Dagster code location. To add a source, add one line to SOURCES."""
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import dagster as dg
 
 ROOT = Path(__file__).parent
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str   # asset name, and config/import/api/<name>.yaml
+    group: str
+    cron: str
+
+    @property
+    def config(self) -> str:
+        return f"config/import/api/{self.name}.yaml"
+
+
+SOURCES = [
+    Source("iss_now", group="iss", cron="0 * * * *"),
+]
 
 
 def run_pipeline(context: dg.AssetExecutionContext, config: str) -> None:
@@ -26,17 +43,29 @@ def run_pipeline(context: dg.AssetExecutionContext, config: str) -> None:
         )
 
 
-@dg.asset(group_name="iss", retry_policy=dg.RetryPolicy(max_retries=2, delay=30))
-def iss_now(context: dg.AssetExecutionContext) -> None:
-    run_pipeline(context, "config/import/api/iss_now.yaml")
+def build_asset(source: Source) -> dg.AssetsDefinition:
+    @dg.asset(
+        name=source.name,
+        group_name=source.group,
+        retry_policy=dg.RetryPolicy(max_retries=2, delay=30),
+    )
+    def _asset(context: dg.AssetExecutionContext) -> None:
+        run_pipeline(context, source.config)
+
+    return _asset
 
 
-iss_now_schedule = dg.ScheduleDefinition(
-    name="iss_now_schedule",
-    target=dg.AssetSelection.assets(iss_now),
-    cron_schedule="*/15 * * * *",  # match the CronJob it replaces
-    execution_timezone="Europe/London",
-    default_status=dg.DefaultScheduleStatus.STOPPED,
+def build_schedule(source: Source) -> dg.ScheduleDefinition:
+    return dg.ScheduleDefinition(
+        name=f"{source.name}_schedule",
+        target=dg.AssetSelection.assets(source.name),
+        cron_schedule=source.cron,
+        execution_timezone="Europe/London",
+        default_status=dg.DefaultScheduleStatus.STOPPED,
+    )
+
+
+defs = dg.Definitions(
+    assets=[build_asset(s) for s in SOURCES],
+    schedules=[build_schedule(s) for s in SOURCES],
 )
-
-defs = dg.Definitions(assets=[iss_now], schedules=[iss_now_schedule])

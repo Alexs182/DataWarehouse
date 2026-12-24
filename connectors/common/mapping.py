@@ -1,5 +1,7 @@
 import importlib
 
+import pandas as pd
+
 
 def load_mapper(name: str, logger):
     try:
@@ -13,5 +15,5 @@ def load_mapper(name: str, logger):
 def map_data(mapper, records, logger):
     if mapper is None or len(records) == 0:   # works for list and DataFrame
         logger.warning("Mapping skipped: no mapper or no records")
-        return []
+        return pd.DataFrame()
     return mapper.map(records)

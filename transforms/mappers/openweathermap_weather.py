@@ -72,7 +72,7 @@ class Mapper(BaseMapper):
                 
             }
 
-            yield entity_id, entity, datetime.fromtimestamp(dt, UTC).isoformat()
+            yield entity_id, entity, datetime.fromtimestamp(dt, UTC)
 
 
 # python3 -m transforms.mappers.openweathermap_weather

@@ -19,7 +19,7 @@ class Mapper(BaseMapper):
                 'latitude': float(lat) if pd.notna(lat) else None,
                 'longitude': float(lon) if pd.notna(lon) else None,
             }
-            yield str(ts), entity, datetime.fromtimestamp(ts, UTC).isoformat()
+            yield str(ts), entity, datetime.fromtimestamp(ts, UTC)
 
 
 # python3 -m transforms.mappers.iss_now
