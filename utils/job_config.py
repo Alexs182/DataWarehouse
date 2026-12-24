@@ -38,7 +38,7 @@ STAGE_TYPES = ("connector", "transform")
 
 class _Strict(BaseModel):
     # extra="forbid": typos ("enpoint") fail loudly instead of silently defaulting
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, serialize_by_alias=True)
  
  
 class DataSchemaConfig(_Strict):
@@ -59,7 +59,7 @@ class HttpConnectorStage(_StageBase):
     secrets: dict[str, str] = {}  # param name -> env var name
     timeout: tuple[float, float] = (5, 30)
     source_shape: dict[str, Any] | None = None
-    source_name: str = Field(min_lenth=1)
+    source_name: str = Field(min_length=1)
     data_schema: DataSchemaConfig = DataSchemaConfig()
  
     @model_validator(mode="after")
@@ -94,7 +94,7 @@ class PostgresConnectorStage(_StageBase):
     connector_type: Literal["postgres"]
     operation_type: Literal["read", "write"]
     connection: str = Field(min_length=1)
-    schema: str = Field(min_length=1)
+    schema_name: str = Field(alias="schema", min_length=1)
     table: str = Field(min_length=1)
     write_mode: Literal["append"]
 
