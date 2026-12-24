@@ -16,7 +16,7 @@ COPY connectors ./connectors
 COPY transforms ./transforms
 COPY utils ./utils
 COPY main.py ./main.py
-#COPY errors.py ./errors.py
+COPY definitions.py ./definitions.py
 
 USER 10001
-ENTRYPOINT ["python3", "main.py"]
+CMD ["python3", "main.py"]

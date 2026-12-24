@@ -3,6 +3,7 @@ from typing import Any
 
 import pandas as pd
 
+
 class BaseConnector(ABC):
     """Contract every connector must satisfy. Instantiating a subclass that
     doesn't implement run() fails immediately with a TypeError."""

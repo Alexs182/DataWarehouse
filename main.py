@@ -16,7 +16,7 @@ from connectors.common.mapping import load_mapper, map_data
 from utils.job_config import ConfigError, load_pipeline_config
 
 
-class Run():
+class Run:
     def __init__(self, config, args: dict[str, Any]):
         self.dry_run = args['dry_run']
         self.dry_run_file_path = args['dry_run_file_path']
