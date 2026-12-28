@@ -32,8 +32,6 @@ class Run:
 
 
     def execute(self):
-        print(self.dry_run)
-
         stages = self.pipeline_config.get('stages')
         if not stages:
             msg = ("Invalid config file missing 'stages' block.")
@@ -51,25 +49,37 @@ class Run:
 
         try:
             for stage in stages:
+                execution_options = stage.get('execution_options')
 
                 stage_name = stage.get('stage_name')
                 self.logger.info(f"Starting Execution of stage: {stage.get('stage_name', 'UNNAMED')}")
 
                 # Check if the pipeline stage is enabled, primarily for development
-                if stage.get("is_active") is False:
+                if execution_options.get("is_active") is False:
                     self.logger.info(f"Stage {stage_name} is inactive.")
                     continue  
 
                 match stage.get('stage_type'):
                     case "connector":
+                        
 
                         # bypass write operations in dry run
                         if stage.get('operation_type') == "write" and self.dry_run:
                             self.logger.info(f"Stage {stage_name} bypassing write operation due to dry run mode active")
                             continue
 
+                        if execution_options.get('reads_watermark') is True:
+                            statestore = get_connector("statestore")(logger=self.logger)
+                            watermark = statestore.load(pipeline=self.job_name)
+                            stage = {**stage, "since": watermark}
+
                         connector = get_connector(stage['connector_type'])(logger=self.logger)
                         self.dataframe = connector.run(config=stage, dataframe=self.dataframe)
+
+                        if execution_options.get('writes_watermark') is True and not self.dataframe.empty:
+                            statestore = get_connector("statestore")(logger=self.logger)
+                            statestore.save(self.job_name, self.dataframe["event_ingested_timestamp"].max().to_pydatetime())
+
                     case "transform":
                         mapper = stage.get("mapper")
                         mapper = load_mapper(mapper, self.logger) if mapper else None

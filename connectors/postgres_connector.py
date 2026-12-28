@@ -3,9 +3,10 @@ import json
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import ArgumentError, SQLAlchemyError
-from sqlalchemy.types import JSON
+from bson import ObjectId
+import sqlalchemy as sa
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.dialects.postgresql import insert
 
 from connectors.base import BaseConnector
 from connectors.common.config import require_env
@@ -20,7 +21,7 @@ class PostgresConnector(BaseConnector):
     def check_server(self):
         try:
             with self.engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
+                conn.execute(sa.text("SELECT 1"))
         except SQLAlchemyError as e:
             self.logger.error(f"Postgres connection check failed: {e}")
             raise
@@ -33,7 +34,7 @@ class PostgresConnector(BaseConnector):
             msg = f"Connection: {connection} not found in environment variables, check .env file and config."
             raise ConfigError(msg)
 
-        self.engine = create_engine(self.server_url, pool_pre_ping=True)
+        self.engine = sa.create_engine(self.server_url, pool_pre_ping=True)
         self.check_server()
 
     def disconnect(self) -> None:
@@ -41,32 +42,38 @@ class PostgresConnector(BaseConnector):
         self.logger.info("Postgres Connection closed.")
 
 
-    def _write_data(self, dataframe, write_mode: str, schema: str, table: str) -> None:
 
-        if write_mode not in ["fail", "replace", "append", "delete_rows"]:
-            msg = f"Invalid write mode {write_mode} should be one of: fail, replace, append, delete_rows"
-            raise ConfigError(msg)
+    def write(self, config: dict[str, Any], dataframe: pd.DataFrame) -> int:
 
-        if 'entity' in dataframe.columns:
-            dataframe['entity'] = dataframe['entity'].apply(lambda x: json.dumps(x) if isinstance(x, dict) else x )
+        schema = config.get('schema')
+        table = config.get('table')
+        key_columns = config.get('key_columns')
+
+        if dataframe.empty:
+            self.logger.info("No records to write")
+            return 0
+
+        frame = dataframe.astype(object).where(dataframe.notna(), None)
+        records = [
+            {column: self._clean(value) for column, value in row.items()}
+            for row in frame.to_dict("records")
+        ]
 
         try:
-            dataframe.to_sql(
-                name=table,
-                con=self.engine,
-                schema=schema,
-                if_exists=write_mode,
-                index=False,
-                chunksize=1000,
-                method="multi",
-                dtype={'entity': JSON}
-            )
-        except pd.errors.DatabaseError as e:
-            self.logger.error(f"Postgres Write error: {e}")
+            target = sa.Table(table, sa.MetaData(), schema=schema, autoload_with=self.engine)
+
+            if unknown := set(dataframe.columns) - set(target.columns.keys()):
+                raise ConfigError(f"Columns missing from {schema}.{table}: {unknown}")
+
+            statement = insert(target).on_conflict_do_nothing(index_elements=key_columns)
+
+            with self.engine.begin() as connection:  # commits, or rolls back on error
+                connection.execute(statement, records)
+        except SQLAlchemyError as e:
+            self.logger.error(f"Postgres write error: {e}")
             raise
-        except ArgumentError as e:
-            self.logger.error(f"Invalid Postgres server url: {self.server_url}, {e}")
-            raise
+
+        return len(records)  # rows sent, including any skipped as duplicates
 
 
     def _read_data(self, schema: str, table: str, stage_type: str, sql: str) -> pd.DataFrame:
@@ -87,16 +94,22 @@ class PostgresConnector(BaseConnector):
             raise
         return dataframe
 
+    @staticmethod
+    def _clean(value):
+        if isinstance(value, ObjectId):
+            return str(value)
+        if isinstance(value, (dict, list)):
+            return json.loads(json.dumps(value, default=str))
+        return value
             
-    def run(self, config, dataframe: pd.DataFrame):
-
-        self.connect(config=config)
-
-        schema = config.get("schema", "")
-        table = config.get("table", "")
-
+    def run(self, config: dict[str, Any], dataframe: pd.DataFrame) -> pd.DataFrame:
         try:
-            match config.get("execution_type", "").lower():
+            self.connect(config=config)
+
+            match config.get('execution_type'):
+                case "write":
+                    record_count = self.write(config=config, dataframe=dataframe)
+                    self.logger.info(f"Records inserted to Postgres: {record_count}")
                 case "read":
                     dataframe = self._read_data(
                         schema=schema,
@@ -104,19 +117,8 @@ class PostgresConnector(BaseConnector):
                         stage_type=config.get("stage_type", ""),
                         sql=config.get("sql", "")
                     )
-                case "write":
-                    self.logger.info("Starting data write")
-                    self._write_data(
-                        dataframe=dataframe,
-                        write_mode=config.get("write_mode", ""),
-                        schema=schema,
-                        table=table
-                    )
-
-                case _:
-                    self.logger.error("No valid postgres execution_type in configuration.")
-                    raise ValueError("Invalid execution type for Postgres connector, should be either read or write.")
-
+                case other:
+                    raise ConfigError(f"Unknown execution_type: {other}")
         finally:
             self.disconnect()
 

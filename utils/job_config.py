@@ -12,6 +12,7 @@ from pydantic import (
     Tag,
     ValidationError,
     model_validator,
+    field_validator,
 )
 
 from connectors.base import BaseConnector
@@ -43,11 +44,31 @@ class _Strict(BaseModel):
  
 class DataSchemaConfig(_Strict):
     active: bool = False
- 
+
+class ReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
+
+    query: dict[str, Any] = Field(default_factory=dict)
+    projection: dict[str, Any] = Field(default_factory=dict)
+    sort: dict[str, Literal[1, -1]] = Field(default_factory=dict)
+    limit: int = Field(default=0, ge=0)  # 0 means no limit
+
+    @field_validator("query", "projection", "sort", mode="before")
+    @classmethod
+    def none_to_empty(cls, value: Any) -> Any:
+        return {} if value is None else value 
+
+class ExecutionOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
+
+    is_active: bool = False
+    reads_watermark: bool = False
+    writes_watermark: bool = False
+
  
 class _StageBase(_Strict):
     stage_name: str = Field(min_length=1)
-    is_active: bool = True
+    execution_options: ExecutionOptionsConfig = Field(default_factory=ExecutionOptionsConfig)
 
 class HttpConnectorStage(_StageBase):
     stage_type: Literal["connector"]
@@ -84,7 +105,8 @@ class MongoConnectorStage(_StageBase):
 
     database: str = Field(min_length=1)
     collection_name: str = Field(min_length=1)
-    
+
+    read_options: ReadOptionsConfig = Field(default_factory=ReadOptionsConfig)
 
     data_schema: DataSchemaConfig = DataSchemaConfig()
 
@@ -93,10 +115,12 @@ class PostgresConnectorStage(_StageBase):
     stage_type: Literal["connector"]
     connector_type: Literal["postgres"]
     operation_type: Literal["read", "write"]
+    execution_type: Literal["read", "write"]
     connection: str = Field(min_length=1)
     schema_name: str = Field(alias="schema", min_length=1)
     table: str = Field(min_length=1)
     write_mode: Literal["append"]
+    key_columns: list[str] = Field(min_length=1)
 
 class FileConnectorStage(_StageBase):
     stage_type: Literal["connector"]

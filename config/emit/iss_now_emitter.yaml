@@ -1,0 +1,38 @@
+job_name: "iss_now_emitter"
+
+stages:
+  - stage_name: "extract"
+    stage_type: "connector"
+    operation_type: "read"
+    connector_type: "mongo"
+    execution_type: "read"
+    connection: "default_mongodb"
+    database: "datawarehouse-dev"
+    collection_name: "iss_now_raw_data"
+    read_options:
+      query:
+      projection: 
+      sort: 
+        event_ingested_timestamp: -1
+      limit: 10
+    execution_options:
+      is_active: true
+      reads_watermark: true
+      writes_watermark: false  
+
+
+  - stage_name: "emit"
+    stage_type: "connector"
+    operation_type: "write"
+    connector_type: "postgres"
+    connection: "default_postgres"
+    execution_type: "write"
+    schema: "bronze"
+    table: "iss_now"
+    key_columns: 
+      - "event_id"
+    write_mode: "append"
+    execution_options:
+      is_active: true
+      reads_watermark: false
+      writes_watermark: true  
