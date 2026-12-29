@@ -1,0 +1,18 @@
+job_name: "test_db"
+
+stages:
+  - stage_name: "extract"
+    stage_type: "connector"
+    operation_type: "read"
+    connector_type: "postgres"
+    execution_type: "read"
+    connection: "DEFAULT_POSTGRES"
+    read_options:
+      query: |
+        SELECT *
+        FROM bronze.iss_now
+        WHERE event_ingested_timestamp >= :start_date
+      params:
+        start_date: "2026-12-01T00:00:00Z"
+    execution_options:
+      is_active: true

@@ -21,6 +21,7 @@ class Run:
         self.dry_run = args['dry_run']
         self.dry_run_file_path = args['dry_run_file_path']
         self.stage = args['stage']
+        self.environment = args['environment']
 
         self.pipeline_config = config
         self.job_name = self.pipeline_config['job_name']
@@ -49,6 +50,8 @@ class Run:
 
         try:
             for stage in stages:
+                stage = {**stage, "environment": self.environment}
+
                 execution_options = stage.get('execution_options')
 
                 stage_name = stage.get('stage_name')
@@ -70,7 +73,10 @@ class Run:
 
                         if execution_options.get('reads_watermark') is True:
                             statestore = get_connector("statestore")(logger=self.logger)
-                            watermark = statestore.load(pipeline=self.job_name)
+                            watermark = statestore.load(
+                                pipeline=self.job_name, 
+                                config=stage
+                            )
                             stage = {**stage, "since": watermark}
 
                         connector = get_connector(stage['connector_type'])(logger=self.logger)
@@ -78,7 +84,11 @@ class Run:
 
                         if execution_options.get('writes_watermark') is True and not self.dataframe.empty:
                             statestore = get_connector("statestore")(logger=self.logger)
-                            statestore.save(self.job_name, self.dataframe["event_ingested_timestamp"].max().to_pydatetime())
+                            statestore.save(
+                                pipeline=self.job_name, 
+                                watermark=self.dataframe["event_ingested_timestamp"].max().to_pydatetime(), 
+                                config=stage
+                            )
 
                     case "transform":
                         mapper = stage.get("mapper")
@@ -196,7 +206,7 @@ def add_args():
     )
 
     parser.add_argument("-c", "--config", type=str, required=True, help="Path to config file")
-    parser.add_argument('-e', "--environment", type=str, required=True, help="Environment the run is targeting")
+    parser.add_argument('-e', "--environment", choices=["dev", "prod"], default="dev", type=str, required=True, help="Environment the run is targeting")
     parser.add_argument("-s", "--stage", type=str, help="Config stage name")
     parser.add_argument("--dryrun", action=argparse.BooleanOptionalAction, help="Run the pipeline in dry run mode, blocks all writes")
 
@@ -215,7 +225,7 @@ if __name__ == "__main__":
     args = {
         "config": args.config,
         "stage": args.stage,
-        "environment": args.environment,
+        "environment": args.environment.upper(),
         "dry_run": args.dryrun,
         "dry_run_file_path": args.dryrunpath,
         "log_level": args.loglevel

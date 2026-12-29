@@ -11,8 +11,8 @@ from pydantic import (
     Field,
     Tag,
     ValidationError,
-    model_validator,
     field_validator,
+    model_validator,
 )
 
 from connectors.base import BaseConnector
@@ -45,7 +45,7 @@ class _Strict(BaseModel):
 class DataSchemaConfig(_Strict):
     active: bool = False
 
-class ReadOptionsConfig(BaseModel):
+class MongoReadOptionsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
 
     query: dict[str, Any] = Field(default_factory=dict)
@@ -58,12 +58,24 @@ class ReadOptionsConfig(BaseModel):
     def none_to_empty(cls, value: Any) -> Any:
         return {} if value is None else value 
 
+class PostgresReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1)
+    params: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("params", mode="before")
+    @classmethod
+    def none_to_empty(cls, value: Any) -> Any:
+        return {} if value is None else value 
+
 class ExecutionOptionsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
 
     is_active: bool = False
     reads_watermark: bool = False
     writes_watermark: bool = False
+    state_store_connection: str | None = None
 
  
 class _StageBase(_Strict):
@@ -106,7 +118,7 @@ class MongoConnectorStage(_StageBase):
     database: str = Field(min_length=1)
     collection_name: str = Field(min_length=1)
 
-    read_options: ReadOptionsConfig = Field(default_factory=ReadOptionsConfig)
+    read_options: MongoReadOptionsConfig = Field(default_factory=MongoReadOptionsConfig)
 
     data_schema: DataSchemaConfig = DataSchemaConfig()
 
@@ -117,10 +129,32 @@ class PostgresConnectorStage(_StageBase):
     operation_type: Literal["read", "write"]
     execution_type: Literal["read", "write"]
     connection: str = Field(min_length=1)
-    schema_name: str = Field(alias="schema", min_length=1)
-    table: str = Field(min_length=1)
-    write_mode: Literal["append"]
-    key_columns: list[str] = Field(min_length=1)
+    schema_name: str | None = Field(default=None, alias="schema")
+    table: str | None = None
+    write_mode: str | None = None
+    key_columns: str | None = None
+
+    read_options: PostgresReadOptionsConfig = Field(default_factory=PostgresReadOptionsConfig)
+
+    @model_validator(mode="after")
+    def check_required_fields(self):
+        required = {
+            "write": {
+                "schema": self.schema_name, 
+                "table": self.table, 
+                "key_columns": self.key_columns, 
+                "write_mode": self.write_mode
+            },
+            "read": {
+                "read_options": self.read_options
+            },
+        }[self.execution_type]
+
+        if missing := [name for name, value in required.items() if not value]:
+            raise ValueError(f"{', '.join(missing)} required when execution_type is '{self.execution_type}'")
+
+        return self
+
 
 class FileConnectorStage(_StageBase):
     stage_type: Literal["connector"]

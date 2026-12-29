@@ -1,17 +1,18 @@
 
-from typing import Any
 from datetime import timedelta
+from typing import Any
 
 import pandas as pd
 import pymongo
-from pymongo.errors import BulkWriteError
 from bson import json_util
+from pymongo.errors import BulkWriteError
 
 from connectors.base import BaseConnector
 from connectors.common.config import require_env
 from connectors.exceptions import ConfigError
 
-class MongoConnection():
+
+class MongoConnection:
     def __init__(self, logger):
         self.logger = logger
 
@@ -29,7 +30,7 @@ class MongoConnection():
 
     def connect(self, config: dict[str, Any]):
         connection = config.get("connection", "")
-        self.server_url = require_env(connection)
+        self.server_url = require_env(connection, config.get("environment"))
         if not self.server_url:
             msg = f"Connection {connection} not found in environment variables, check .env file and config."
             raise ConfigError(msg)
@@ -37,7 +38,7 @@ class MongoConnection():
         self.client = pymongo.MongoClient(self.server_url, serverSelectionTimeoutMS=30000)
         self.check_server()
 
-        database = config.get("database", "")
+        database = f'{config.get("database", "")}-{config.get("environment").lower()}'
         self.check_database(database)
 
         self.db = self.client[database]
@@ -117,14 +118,14 @@ class MongoStateStore:
         self.client = None
         self.collection = None  # a collection with no TTL index
 
-    def load(self, pipeline: str):
-        self.connect()
+    def load(self, pipeline: str, config: dict[str, Any]):
+        self.connect(config)
         doc = self.collection.find_one({"_id": pipeline})
         self.conn.disconnect(self.client)
         return doc["watermark"] if doc else None
 
-    def save(self, pipeline: str, watermark) -> None:
-        self.connect()
+    def save(self, pipeline: str, watermark, config: dict[str, Any]) -> None:
+        self.connect(config)
         self.collection.update_one(
             {"_id": pipeline},
             {"$max": {"watermark": watermark}},  # never moves backwards
@@ -132,10 +133,12 @@ class MongoStateStore:
         )
         self.conn.disconnect(self.client)
 
-    def connect(self):
+    def connect(self, config: dict[str, Any]):
+        execution_options = config.get('execution_options')
         config = {
-            "connection": "default_mongodb",
-            "database": "datawarehouse-dev",
+            "connection": execution_options.get("state_store_connection"),
+            "environment": config.get('environment'),
+            "database": "datawarehouse",
             "collection_name": "state_store"
         }
         self.conn = MongoConnection(logger=self.logger)

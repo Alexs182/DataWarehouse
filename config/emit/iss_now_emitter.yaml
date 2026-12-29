@@ -6,26 +6,27 @@ stages:
     operation_type: "read"
     connector_type: "mongo"
     execution_type: "read"
-    connection: "default_mongodb"
-    database: "datawarehouse-dev"
+    connection: "DEFAULT_MONGODB"
+    database: "datawarehouse"
     collection_name: "iss_now_raw_data"
     read_options:
       query:
       projection: 
       sort: 
-        event_ingested_timestamp: -1
-      limit: 10
+        event_ingested_timestamp: 1
+      limit: 0
     execution_options:
       is_active: true
       reads_watermark: true
-      writes_watermark: false  
+      writes_watermark: false
+      state_store_connection: "DEFAULT_MONGODB"  
 
 
   - stage_name: "emit"
     stage_type: "connector"
     operation_type: "write"
     connector_type: "postgres"
-    connection: "default_postgres"
+    connection: "DEFAULT_POSTGRES"
     execution_type: "write"
     schema: "bronze"
     table: "iss_now"
@@ -35,4 +36,5 @@ stages:
     execution_options:
       is_active: true
       reads_watermark: false
-      writes_watermark: true  
+      writes_watermark: true
+      state_store_connection: "DEFAULT_MONGODB"

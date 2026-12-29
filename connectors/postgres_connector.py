@@ -3,10 +3,10 @@ import json
 from typing import Any
 
 import pandas as pd
-from bson import ObjectId
 import sqlalchemy as sa
-from sqlalchemy.exc import SQLAlchemyError
+from bson import ObjectId
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 
 from connectors.base import BaseConnector
 from connectors.common.config import require_env
@@ -29,7 +29,7 @@ class PostgresConnector(BaseConnector):
 
     def connect(self, config: dict[str, Any]):
         connection = config.get("connection", "")
-        self.server_url = require_env(connection)
+        self.server_url = require_env(connection, config.get("environment"))
         if not self.server_url:
             msg = f"Connection: {connection} not found in environment variables, check .env file and config."
             raise ConfigError(msg)
@@ -40,8 +40,6 @@ class PostgresConnector(BaseConnector):
     def disconnect(self) -> None:
         self.engine.dispose()
         self.logger.info("Postgres Connection closed.")
-
-
 
     def write(self, config: dict[str, Any], dataframe: pd.DataFrame) -> int:
 
@@ -75,23 +73,22 @@ class PostgresConnector(BaseConnector):
 
         return len(records)  # rows sent, including any skipped as duplicates
 
+    def read(self, config: dict[str, Any]) -> pd.DataFrame:
+        read_options = config.get('read_options')
+        query = read_options.get('query')
+        params = read_options.get('params')
 
-    def _read_data(self, schema: str, table: str, stage_type: str, sql: str) -> pd.DataFrame:
-        dataframe = pd.DataFrame()
+        if not query or not query.strip():
+            raise ConfigError("A query is required for a Postgres read")
 
         try:
-            if sql != "":
-                dataframe = pd.read_sql_query(con=self.engine, sql=sql)
-            else:
-                dataframe = pd.read_sql_table(
-                    con=self.engine,
-                    table_name=table,
-                    schema=schema
-                )
-
-        except Exception as e:
-            self.logger.error(f"{e}")
+            with self.engine.connect().execution_options(postgresql_readonly=True) as connection:
+                dataframe = pd.read_sql_query(sa.text(query), connection, params=params)
+        except SQLAlchemyError:
+            self.logger.exception("Postgres read error")
             raise
+
+        self.logger.info(f"Records read from Postgres: {len(dataframe)}")
         return dataframe
 
     @staticmethod
@@ -111,12 +108,8 @@ class PostgresConnector(BaseConnector):
                     record_count = self.write(config=config, dataframe=dataframe)
                     self.logger.info(f"Records inserted to Postgres: {record_count}")
                 case "read":
-                    dataframe = self._read_data(
-                        schema=schema,
-                        table=table,
-                        stage_type=config.get("stage_type", ""),
-                        sql=config.get("sql", "")
-                    )
+                    dataframe = self.read(config=config)
+                    self.logger.info(f"Records read from Postgres: {len(dataframe)}")
                 case other:
                     raise ConfigError(f"Unknown execution_type: {other}")
         finally:
