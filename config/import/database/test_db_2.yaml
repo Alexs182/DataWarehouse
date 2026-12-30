@@ -1,0 +1,18 @@
+job_name: "test_db_2"
+
+stages:
+  - stage_name: "extract"
+    stage_type: "connector"
+    operation_type: "read"
+    connector_type: "postgres"
+    execution_type: "read"
+    connection: "DEFAULT_POSTGRES"
+    read_options:
+      query: |
+        SELECT *
+        FROM bronze.iss_now
+      params:
+      incremental: 
+    execution_options:
+      is_active: true
+      state_store_connection: "DEFAULT_MONGODB"

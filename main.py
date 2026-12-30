@@ -11,7 +11,7 @@ import pandas as pd
 import yaml
 from dotenv import load_dotenv
 
-from connectors import get_connector
+from connectors import get_connector, get_state_store
 from connectors.common.mapping import load_mapper, map_data
 from utils.job_config import ConfigError, load_pipeline_config
 
@@ -58,7 +58,7 @@ class Run:
                 self.logger.info(f"Starting Execution of stage: {stage.get('stage_name', 'UNNAMED')}")
 
                 # Check if the pipeline stage is enabled, primarily for development
-                if execution_options.get("is_active") is False:
+                if (execution_options or {}).get("is_active") is False:
                     self.logger.info(f"Stage {stage_name} is inactive.")
                     continue  
 
@@ -72,7 +72,7 @@ class Run:
                             continue
 
                         if execution_options.get('reads_watermark') is True:
-                            statestore = get_connector("statestore")(logger=self.logger)
+                            statestore = get_state_store("statestore")(logger=self.logger)
                             watermark = statestore.load(
                                 pipeline=self.job_name, 
                                 config=stage
@@ -82,13 +82,32 @@ class Run:
                         connector = get_connector(stage['connector_type'])(logger=self.logger)
                         self.dataframe = connector.run(config=stage, dataframe=self.dataframe)
 
+                        # Internal watermarking for internal mongo reads
                         if execution_options.get('writes_watermark') is True and not self.dataframe.empty:
-                            statestore = get_connector("statestore")(logger=self.logger)
+                            statestore = get_state_store("statestore")(logger=self.logger)
                             statestore.save(
                                 pipeline=self.job_name, 
                                 watermark=self.dataframe["event_ingested_timestamp"].max().to_pydatetime(), 
                                 config=stage
                             )
+
+                        # External watermarking for external system reads
+                        read_options = stage.get('read_options')
+                        incremental = read_options.get('incremental')
+                        if incremental and not self.dataframe.empty:
+                            value = self.dataframe[incremental.get('column')].max()
+                            if pd.notna(value):
+                                if isinstance(value, pd.Timestamp):
+                                    value = value.to_pydatetime()
+                                elif hasattr(value, 'item'):
+                                    value = value.item()  # numpy types can't go into Mongo
+
+                                statestore = get_state_store("statestore")(logger=self.logger)
+                                statestore.save(
+                                    pipeline=incremental.get('state_key'),
+                                    watermark=value,
+                                    config=stage 
+                                )
 
                     case "transform":
                         mapper = stage.get("mapper")

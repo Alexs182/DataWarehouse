@@ -11,7 +11,10 @@ CONNECTORS: dict[str, type[BaseConnector]] = {
     "mongo": MongoConnector,
     "postgres": PostgresConnector,
     "file": FileConnector,
-    "statestore": MongoStateStore
+}
+
+STATE_STORES = {
+    "statestore": MongoStateStore,
 }
 
 
@@ -22,4 +25,13 @@ def get_connector(connector_type: str) -> type[BaseConnector]:
         raise ConfigError(
             f"Unknown connector_type {connector_type!r}. "
             f"Expected one of: {', '.join(CONNECTORS)}"
+        ) from None
+
+def get_state_store(store_type: str):
+    try:
+        return STATE_STORES[store_type]
+    except KeyError:
+        raise ConfigError(
+            f"Unknown connector_type {store_type!r}. "
+            f"Expected one of: {', '.join(STATE_STORES)}"
         ) from None

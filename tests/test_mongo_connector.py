@@ -1,14 +1,17 @@
 # tests/test_mongo_connector.py
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-from dotenv import load_dotenv
+from bson import ObjectId
 from pymongo.errors import BulkWriteError
 
-from connectors.mongo_connector import MongoConnector  # adjust to your real module path
+from connectors.exceptions import ConfigError
+from connectors.mongo_connector import MongoConnection, MongoConnector, MongoStateStore
 
-MODULE = "connectors.mongo_connector"  # used as the patch target prefix
+MODULE = "connectors.mongo_connector"
+URL = "mongodb://localhost:27017"
 
 
 @pytest.fixture
@@ -17,18 +20,22 @@ def logger():
 
 
 @pytest.fixture
-def connector(logger):
-    #with patch(f"{MODULE}.load_dotenv"):
-    #    return MongoConnector(logger)
+def connection(logger):
+    return MongoConnection(logger)
 
-    load_dotenv()
-    return MongoConnector(logger)
+
+@pytest.fixture
+def connector(logger):
+    connector = MongoConnector(logger)
+    connector.collection = MagicMock()
+    return connector
 
 
 @pytest.fixture
 def config():
     return {
         "connection": "MONGO_URL",
+        "environment": "TEST",
         "database": "test_db",
         "collection_name": "test_collection",
         "execution_type": "write",
@@ -40,139 +47,213 @@ def df():
     return pd.DataFrame([{"id": 1, "name": "a"}, {"id": 2, "name": "b"}])
 
 
-# ---------- connect ----------
-
-def test_connect_success(connector, config, monkeypatch):
-    monkeypatch.setenv("MONGO_URL", "mongodb://localhost:27017")
-
-    with patch(f"{MODULE}.pymongo.MongoClient") as mock_client_cls:
-        mock_client = mock_client_cls.return_value
-        mock_db = mock_client.__getitem__.return_value
-
-        mock_client.list_database_names.return_value = ["test_db"]
-
-        connector.connect(config)
-
-        mock_client_cls.assert_called_once_with("mongodb://localhost:27017", serverSelectionTimeoutMS=30000)
-        mock_client.admin.command.assert_called_once_with("ping")
-        mock_client.__getitem__.assert_called_once_with("test_db")
-        mock_db.__getitem__.assert_called_once_with("test_collection")
-        assert connector.collection is mock_db.__getitem__.return_value
+@pytest.fixture
+def mongo_connection():
+    """Replace MongoConnection, for code that creates its own."""
+    with patch(f"{MODULE}.MongoConnection") as cls:
+        conn = cls.return_value
+        conn.client, conn.collection = MagicMock(), MagicMock()
+        conn.connect.return_value = (conn.client, conn.collection)
+        yield conn
 
 
-def test_connect_missing_env_var_raises(connector, config, monkeypatch):
-    monkeypatch.delenv("MONGO_URL", raising=False)
-
+@pytest.fixture
+def mongo_client():
     with (
-        patch(f"{MODULE}.pymongo.MongoClient"),
-        pytest.raises(Exception, match="Environment variable 'MONGO_URL' is not set")
+        patch(f"{MODULE}.require_env", return_value=URL),
+        patch(f"{MODULE}.pymongo.MongoClient") as cls,
     ):
-        connector.connect(config)
+        cls.return_value.list_database_names.return_value = ["test_db-test"]
+        yield cls
 
 
-def test_connect_ping_failure_logs_and_reraises(connector, config, monkeypatch):
-    monkeypatch.setenv("MONGO_URL", "mongodb://localhost:27017")
+# ---------- MongoConnection ----------
 
+def test_connect_success(connection, config, mongo_client):
+    client, collection = connection.connect(config)
+
+    mongo_client.assert_called_once_with(URL, serverSelectionTimeoutMS=30000)
+    client.admin.command.assert_called_once_with("ping")
+    client.__getitem__.assert_called_once_with("test_db-test")
+    connection.db.__getitem__.assert_called_once_with("test_collection")
+    assert collection is connection.db.__getitem__.return_value
+
+
+def test_connect_empty_url_raises(connection, config):
     with (
-        patch(f"{MODULE}.pymongo.MongoClient") as mock_client_cls,
-        pytest.raises(ConnectionError)
+        patch(f"{MODULE}.require_env", return_value=""),
+        pytest.raises(ConfigError, match="MONGO_URL not found"),
     ):
-        mock_client_cls.return_value.admin.command.side_effect = ConnectionError("boom")
-        connector.connect(config)
-
-    connector.logger.error.assert_called_once_with("Could not establish connection to server.")
-
-def test_check_database_passes_when_present(connector):
-    connector.client = MagicMock()
-    connector.client.list_database_names.return_value = ["admin", "test_db"]
-
-    connector.check_database("test_db")  # should not raise
+        connection.connect(config)
 
 
-def test_check_database_raises_when_missing(connector):
-    connector.client = MagicMock()
-    connector.client.list_database_names.return_value = ["admin"]
-
-    with pytest.raises(ValueError, match="not found"):
-        connector.check_database("test_db")
-
-    connector.logger.error.assert_called_once()
-
-
-def test_check_server_logs_and_reraises(connector):
-    connector.client = MagicMock()
-    connector.client.admin.command.side_effect = ConnectionError("boom")
+def test_ping_failure_logs_and_reraises(connection, config, mongo_client):
+    mongo_client.return_value.admin.command.side_effect = ConnectionError("boom")
 
     with pytest.raises(ConnectionError):
-        connector.check_server()
+        connection.connect(config)
 
-    connector.logger.error.assert_called_once_with("Could not establish connection to server.")
+    connection.logger.error.assert_called_once_with("Could not establish connection to server.")
+
+
+def test_missing_database_raises(connection, config, mongo_client):
+    mongo_client.return_value.list_database_names.return_value = ["admin"]
+
+    with pytest.raises(ValueError, match="not found"):
+        connection.connect(config)
+
+
+def test_disconnect_closes_client(connection):
+    client = MagicMock()
+    connection.disconnect(client)
+    client.close.assert_called_once()
+
+
+def test_disconnect_without_client_does_nothing(connection):
+    connection.disconnect(None)
+    connection.logger.info.assert_not_called()
+
 
 # ---------- write ----------
 
 def test_write_empty_dataframe_returns_zero(connector):
-    connector.collection = MagicMock()
-
-    result = connector.write(pd.DataFrame())
-
-    assert result == 0
+    assert connector.write(pd.DataFrame()) == 0
     connector.collection.insert_many.assert_not_called()
 
 
 def test_write_inserts_records(connector, df):
-    connector.collection = MagicMock()
-    connector.client = MagicMock()
-
-    result = connector.write(df)
-
-    assert result == 2
+    assert connector.write(df) == 2
     connector.collection.insert_many.assert_called_once_with(df.to_dict("records"))
 
 
-def test_write_insert_failure_logs_and_reraises(connector, df):
-    connector.collection = MagicMock()
-    error = BulkWriteError({"writeErrors": [], "nInserted": 0})
-    connector.collection.insert_many.side_effect = error
+def test_write_failure_logs_and_reraises(connector, df):
+    connector.collection.insert_many.side_effect = BulkWriteError({"writeErrors": []})
 
     with pytest.raises(BulkWriteError):
         connector.write(df)
 
-    connector.logger.error.assert_called_once_with(
-        f"Failed to insert records to mongo: {error}"
+    connector.logger.error.assert_called_once()
+
+
+# ---------- read ----------
+
+def test_read_defaults(connector):
+    connector.collection.find.return_value = [{"id": 1}]
+
+    result = connector.read({})
+
+    connector.collection.find.assert_called_once_with({}, {"_id": 0}, limit=0)
+    assert result.to_dict("records") == [{"id": 1}]
+
+
+def test_read_applies_options(connector):
+    oid = "0123456789abcdef01234567"
+    cursor = connector.collection.find.return_value
+    cursor.sort.return_value = [{"id": 1}]
+
+    connector.read({"read_options": {
+        "query": {"ref": {"$oid": oid}},
+        "projection": {"_id": 1},
+        "limit": 10,
+        "sort": {"id": -1},
+    }})
+
+    connector.collection.find.assert_called_once_with(
+        {"ref": ObjectId(oid)}, {"_id": 1}, limit=10
     )
+    cursor.sort.assert_called_once_with([("id", -1)])
+
+
+def test_read_since_filters_with_overlap(connector):
+    connector.collection.find.return_value = []
+    since = datetime(2026, 1, 1, 12, tzinfo=UTC)
+
+    connector.read({"since": since, "read_options": {"query": {"type": "a"}}})
+
+    query = connector.collection.find.call_args.args[0]
+    start = since - timedelta(minutes=5)
+    assert query == {"$and": [{"type": "a"}, {"event_ingested_timestamp": {"$gte": start}}]}
 
 
 # ---------- run ----------
 
-def test_run_write_dispatches(connector, config, df):
-    with (
-        patch.object(connector, "connect"),
-        patch.object(connector, "write", return_value=2) as mock_write,
-        patch.object(connector, "disconnect") as mock_disconnect,
-    ):
+def test_run_write(connector, config, df, mongo_connection):
+    with patch.object(connector, "write", return_value=2) as write:
         result = connector.run(config, df)
 
-    mock_write.assert_called_once_with(dataframe=df)
-    mock_disconnect.assert_called_once()
+    write.assert_called_once_with(dataframe=df)
+    mongo_connection.disconnect.assert_called_once_with(mongo_connection.client)
     assert result is df
 
 
-def test_run_unknown_execution_type_does_not_write(connector, config, df):
+def test_run_read(connector, config, df, mongo_connection):
     config["execution_type"] = "read"
-    with patch.object(connector, "connect"), \
-         patch.object(connector, "write") as mock_write:
+
+    with patch.object(connector, "read", return_value=df) as read:
+        result = connector.run(config, pd.DataFrame())
+
+    read.assert_called_once_with(config)
+    assert result is df
+
+
+def test_run_unknown_execution_type_raises(connector, config, df, mongo_connection):
+    config["execution_type"] = "delete"
+
+    with pytest.raises(ConfigError, match="Unknown execution_type"):
         connector.run(config, df)
 
-    mock_write.assert_not_called()
+    mongo_connection.disconnect.assert_called_once()
 
-def test_run_disconnects_when_write_fails(connector, config, df):
+
+def test_run_disconnects_when_write_fails(connector, config, df, mongo_connection):
     with (
-        patch.object(connector, "connect"),
         patch.object(connector, "write", side_effect=RuntimeError("boom")),
-        patch.object(connector, "disconnect") as mock_disconnect,
-        pytest.raises(RuntimeError, match="boom")
+        pytest.raises(RuntimeError, match="boom"),
     ):
         connector.run(config, df)
 
-    mock_disconnect.assert_called_once()
+    mongo_connection.disconnect.assert_called_once()
 
+
+# ---------- MongoStateStore ----------
+
+@pytest.fixture
+def store(logger):
+    return MongoStateStore(logger)
+
+
+@pytest.fixture
+def state_config():
+    return {
+        "environment": "test",
+        "execution_options": {"state_store_connection": "STATE_URL"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("doc", "expected"),
+    [(None, None), ({"watermark": 42}, 42)],
+    ids=["first_run", "existing"],
+)
+def test_load(store, state_config, mongo_connection, doc, expected):
+    mongo_connection.collection.find_one.return_value = doc
+
+    assert store.load("job", state_config) == expected
+
+    mongo_connection.connect.assert_called_once_with(config={
+        "connection": "STATE_URL",
+        "environment": "test",
+        "database": "datawarehouse",
+        "collection_name": "state_store",
+    })
+    mongo_connection.collection.find_one.assert_called_once_with({"_id": "job"})
+    mongo_connection.disconnect.assert_called_once()
+
+
+def test_save_never_moves_watermark_backwards(store, state_config, mongo_connection):
+    store.save("job", 42, state_config)
+
+    mongo_connection.collection.update_one.assert_called_once_with(
+        {"_id": "job"}, {"$max": {"watermark": 42}}, upsert=True
+    )
+    mongo_connection.disconnect.assert_called_once()

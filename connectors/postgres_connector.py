@@ -1,5 +1,6 @@
 
 import json
+from datetime import timedelta
 from typing import Any
 
 import pandas as pd
@@ -11,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from connectors.base import BaseConnector
 from connectors.common.config import require_env
 from connectors.exceptions import ConfigError
+from connectors.mongo_connector import MongoStateStore
 
 
 class PostgresConnector(BaseConnector):
@@ -74,12 +76,23 @@ class PostgresConnector(BaseConnector):
         return len(records)  # rows sent, including any skipped as duplicates
 
     def read(self, config: dict[str, Any]) -> pd.DataFrame:
-        read_options = config.get('read_options')
+        read_options = config.get('read_options') or {}
         query = read_options.get('query')
-        params = read_options.get('params')
+        params = dict(read_options.get('params') or {})  # copy, don't mutate config
+        incremental = read_options.get('incremental')
+        self._pending = None
 
         if not query or not query.strip():
             raise ConfigError("A query is required for a Postgres read")
+
+        if incremental:
+            self.state = MongoStateStore(logger=self.logger)
+            since = self.state.load(pipeline=incremental.get('state_key'), config=config )
+            if since is None:
+                since = incremental.get('initial')
+            elif incremental.get('lookback_minutes'):
+                since -= timedelta(minutes=incremental.get('lookback_minutes'))
+            params[incremental['param']] = since
 
         try:
             with self.engine.connect().execution_options(postgresql_readonly=True) as connection:
@@ -88,7 +101,6 @@ class PostgresConnector(BaseConnector):
             self.logger.exception("Postgres read error")
             raise
 
-        self.logger.info(f"Records read from Postgres: {len(dataframe)}")
         return dataframe
 
     @staticmethod

@@ -58,11 +58,21 @@ class MongoReadOptionsConfig(BaseModel):
     def none_to_empty(cls, value: Any) -> Any:
         return {} if value is None else value 
 
+class PostgresIncrementalReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state_key: str = Field(min_length=1)
+    column: str = Field(min_length=1)
+    param: str = Field(min_length=1)
+    initial: str = Field(min_length=1)
+    lookback_minutes: int = Field(default=0, ge=0)
+
 class PostgresReadOptionsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=1)
     params: dict[str, str] = Field(default_factory=dict)
+    incremental: PostgresIncrementalReadOptionsConfig | None = None
 
     @field_validator("params", mode="before")
     @classmethod

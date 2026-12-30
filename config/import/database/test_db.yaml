@@ -11,8 +11,14 @@ stages:
       query: |
         SELECT *
         FROM bronze.iss_now
-        WHERE event_ingested_timestamp >= :start_date
+        WHERE event_ingested_timestamp > :since
       params:
-        start_date: "2026-12-01T00:00:00Z"
+      incremental: 
+        state_key: "test_db:postgres"
+        column: "event_ingested_timestamp"
+        param: "since"
+        initial: "1970-01-01"
+        lookback_minutes: 5
     execution_options:
       is_active: true
+      state_store_connection: "DEFAULT_MONGODB"
