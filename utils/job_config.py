@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     Tag,
     ValidationError,
+    field_validator,
     model_validator,
 )
 
@@ -43,11 +44,53 @@ class _Strict(BaseModel):
  
 class DataSchemaConfig(_Strict):
     active: bool = False
- 
+
+class MongoReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
+
+    query: dict[str, Any] = Field(default_factory=dict)
+    projection: dict[str, Any] = Field(default_factory=dict)
+    sort: dict[str, Literal[1, -1]] = Field(default_factory=dict)
+    limit: int = Field(default=0, ge=0)  # 0 means no limit
+
+    @field_validator("query", "projection", "sort", mode="before")
+    @classmethod
+    def none_to_empty(cls, value: Any) -> Any:
+        return {} if value is None else value 
+
+class PostgresIncrementalReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state_key: str = Field(min_length=1)
+    column: str = Field(min_length=1)
+    param: str = Field(min_length=1)
+    initial: str = Field(min_length=1)
+    lookback_minutes: int = Field(default=0, ge=0)
+
+class PostgresReadOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1)
+    params: dict[str, str] = Field(default_factory=dict)
+    incremental: PostgresIncrementalReadOptionsConfig | None = None
+
+    @field_validator("params", mode="before")
+    @classmethod
+    def none_to_empty(cls, value: Any) -> Any:
+        return {} if value is None else value 
+
+class ExecutionOptionsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # catches typos like "projecton"
+
+    is_active: bool = False
+    reads_watermark: bool = False
+    writes_watermark: bool = False
+    state_store_connection: str | None = None
+
  
 class _StageBase(_Strict):
     stage_name: str = Field(min_length=1)
-    is_active: bool = True
+    execution_options: ExecutionOptionsConfig = Field(default_factory=ExecutionOptionsConfig)
 
 class HttpConnectorStage(_StageBase):
     stage_type: Literal["connector"]
@@ -84,7 +127,8 @@ class MongoConnectorStage(_StageBase):
 
     database: str = Field(min_length=1)
     collection_name: str = Field(min_length=1)
-    
+
+    read_options: MongoReadOptionsConfig = Field(default_factory=MongoReadOptionsConfig)
 
     data_schema: DataSchemaConfig = DataSchemaConfig()
 
@@ -93,10 +137,34 @@ class PostgresConnectorStage(_StageBase):
     stage_type: Literal["connector"]
     connector_type: Literal["postgres"]
     operation_type: Literal["read", "write"]
+    execution_type: Literal["read", "write"]
     connection: str = Field(min_length=1)
-    schema_name: str = Field(alias="schema", min_length=1)
-    table: str = Field(min_length=1)
-    write_mode: Literal["append"]
+    schema_name: str | None = Field(default=None, alias="schema")
+    table: str | None = None
+    write_mode: str | None = None
+    key_columns: str | None = None
+
+    read_options: PostgresReadOptionsConfig = Field(default_factory=PostgresReadOptionsConfig)
+
+    @model_validator(mode="after")
+    def check_required_fields(self):
+        required = {
+            "write": {
+                "schema": self.schema_name, 
+                "table": self.table, 
+                "key_columns": self.key_columns, 
+                "write_mode": self.write_mode
+            },
+            "read": {
+                "read_options": self.read_options
+            },
+        }[self.execution_type]
+
+        if missing := [name for name, value in required.items() if not value]:
+            raise ValueError(f"{', '.join(missing)} required when execution_type is '{self.execution_type}'")
+
+        return self
+
 
 class FileConnectorStage(_StageBase):
     stage_type: Literal["connector"]

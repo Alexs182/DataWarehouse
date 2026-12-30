@@ -1,0 +1,24 @@
+job_name: "test_db"
+
+stages:
+  - stage_name: "extract"
+    stage_type: "connector"
+    operation_type: "read"
+    connector_type: "postgres"
+    execution_type: "read"
+    connection: "DEFAULT_POSTGRES"
+    read_options:
+      query: |
+        SELECT *
+        FROM bronze.iss_now
+        WHERE event_ingested_timestamp > :since
+      params:
+      incremental: 
+        state_key: "test_db:postgres"
+        column: "event_ingested_timestamp"
+        param: "since"
+        initial: "1970-01-01"
+        lookback_minutes: 5
+    execution_options:
+      is_active: true
+      state_store_connection: "DEFAULT_MONGODB"

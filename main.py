@@ -11,7 +11,7 @@ import pandas as pd
 import yaml
 from dotenv import load_dotenv
 
-from connectors import get_connector
+from connectors import get_connector, get_state_store
 from connectors.common.mapping import load_mapper, map_data
 from utils.job_config import ConfigError, load_pipeline_config
 
@@ -21,6 +21,7 @@ class Run:
         self.dry_run = args['dry_run']
         self.dry_run_file_path = args['dry_run_file_path']
         self.stage = args['stage']
+        self.environment = args['environment']
 
         self.pipeline_config = config
         self.job_name = self.pipeline_config['job_name']
@@ -32,8 +33,6 @@ class Run:
 
 
     def execute(self):
-        print(self.dry_run)
-
         stages = self.pipeline_config.get('stages')
         if not stages:
             msg = ("Invalid config file missing 'stages' block.")
@@ -51,25 +50,65 @@ class Run:
 
         try:
             for stage in stages:
+                stage = {**stage, "environment": self.environment}
+
+                execution_options = stage.get('execution_options')
 
                 stage_name = stage.get('stage_name')
                 self.logger.info(f"Starting Execution of stage: {stage.get('stage_name', 'UNNAMED')}")
 
                 # Check if the pipeline stage is enabled, primarily for development
-                if stage.get("is_active") is False:
+                if (execution_options or {}).get("is_active") is False:
                     self.logger.info(f"Stage {stage_name} is inactive.")
                     continue  
 
                 match stage.get('stage_type'):
                     case "connector":
+                        
 
                         # bypass write operations in dry run
                         if stage.get('operation_type') == "write" and self.dry_run:
                             self.logger.info(f"Stage {stage_name} bypassing write operation due to dry run mode active")
                             continue
 
+                        if execution_options.get('reads_watermark') is True:
+                            statestore = get_state_store("statestore")(logger=self.logger)
+                            watermark = statestore.load(
+                                pipeline=self.job_name, 
+                                config=stage
+                            )
+                            stage = {**stage, "since": watermark}
+
                         connector = get_connector(stage['connector_type'])(logger=self.logger)
                         self.dataframe = connector.run(config=stage, dataframe=self.dataframe)
+
+                        # Internal watermarking for internal mongo reads
+                        if execution_options.get('writes_watermark') is True and not self.dataframe.empty:
+                            statestore = get_state_store("statestore")(logger=self.logger)
+                            statestore.save(
+                                pipeline=self.job_name, 
+                                watermark=self.dataframe["event_ingested_timestamp"].max().to_pydatetime(), 
+                                config=stage
+                            )
+
+                        # External watermarking for external system reads
+                        read_options = stage.get('read_options')
+                        incremental = read_options.get('incremental')
+                        if incremental and not self.dataframe.empty:
+                            value = self.dataframe[incremental.get('column')].max()
+                            if pd.notna(value):
+                                if isinstance(value, pd.Timestamp):
+                                    value = value.to_pydatetime()
+                                elif hasattr(value, 'item'):
+                                    value = value.item()  # numpy types can't go into Mongo
+
+                                statestore = get_state_store("statestore")(logger=self.logger)
+                                statestore.save(
+                                    pipeline=incremental.get('state_key'),
+                                    watermark=value,
+                                    config=stage 
+                                )
+
                     case "transform":
                         mapper = stage.get("mapper")
                         mapper = load_mapper(mapper, self.logger) if mapper else None
@@ -186,7 +225,7 @@ def add_args():
     )
 
     parser.add_argument("-c", "--config", type=str, required=True, help="Path to config file")
-    parser.add_argument('-e', "--environment", type=str, required=True, help="Environment the run is targeting")
+    parser.add_argument('-e', "--environment", choices=["dev", "prod"], default="dev", type=str, required=True, help="Environment the run is targeting")
     parser.add_argument("-s", "--stage", type=str, help="Config stage name")
     parser.add_argument("--dryrun", action=argparse.BooleanOptionalAction, help="Run the pipeline in dry run mode, blocks all writes")
 
@@ -205,7 +244,7 @@ if __name__ == "__main__":
     args = {
         "config": args.config,
         "stage": args.stage,
-        "environment": args.environment,
+        "environment": args.environment.upper(),
         "dry_run": args.dryrun,
         "dry_run_file_path": args.dryrunpath,
         "log_level": args.loglevel

@@ -60,7 +60,7 @@ class HttpConnector(BaseConnector):
                     f"Param '{key}' is marked {SECRET_SENTINEL} but has no entry "
                     f"under config['secrets']."
                 )
-            resolved[key] = require_env(env_name)
+            resolved[key] = require_env(env_name, self.config.get("environment"))
 
         # TODO: same treatment for headers when an endpoint needs it.
         return resolved
