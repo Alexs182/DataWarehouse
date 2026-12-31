@@ -92,7 +92,7 @@ class Run:
                             )
 
                         # External watermarking for external system reads
-                        read_options = stage.get('read_options')
+                        read_options = stage.get('read_options', {})
                         incremental = read_options.get('incremental')
                         if incremental and not self.dataframe.empty:
                             value = self.dataframe[incremental.get('column')].max()
